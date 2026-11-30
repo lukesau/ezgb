@@ -38,6 +38,8 @@
 #   make stock-1.06                     kernel/stock-1.06 as received
 #   make mod-1.06                       kernel/mod-1.06, with this project's fixes
 #   make mod-1.06 DEBUG=1               the same with the development checks, as ezgb-debug.dat
+#   make dist-1.06                      its release folder, dist/k1.06-mod-<version>
+#                                       (kernel/mod-1.06/tools/make-dist.sh)
 #
 # STAGE1=stock builds the updaters with the stock stage1 from source instead of
 # ours; PATCHES=0 leaves the PicoBlaze programs stock.
@@ -91,6 +93,9 @@ stock-1.06:
 mod-1.06:
 	$(MAKE) -C kernel/mod-1.06 GBDK=$(GBDK2020) both
 
+dist-1.06:
+	GBDK2020=$(GBDK2020) kernel/mod-1.06/tools/make-dist.sh $(FIRMWARE)
+
 stage0-stock:
 	STAGE1=stock PATCHES=0 stage0/tools/build-stage0.sh fw4
 	STAGE1=stock PATCHES=0 stage0/tools/build-stage0.sh fw5-0918
@@ -100,4 +105,4 @@ check-slotb:
 	STAGE1=stock PATCHES=0 stage0/tools/build-stage1-updater.sh fw5-0918
 
 FORCE:
-.PHONY: stock-1.06 mod-1.06 stock compare check clean updaters check-slotb stage0 stage0-fw6 stage0-stock FORCE
+.PHONY: stock-1.06 mod-1.06 dist-1.06 stock compare check clean updaters check-slotb stage0 stage0-fw6 stage0-stock FORCE
