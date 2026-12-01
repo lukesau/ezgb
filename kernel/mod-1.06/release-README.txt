@@ -35,11 +35,16 @@ save backups in /SAVER, as the stock kernel has them.
 3. What it runs on
 ------------------
 
-It has run on an FW5 cart with this project's firmware mod. On a cart with
-EZ Flash's firmware it has not been tried: this kernel is larger than the
-stock one (256 KB, or 512 KB with Chinese), and whether the stock loader
-takes a file that size is not known. If the cart does not start with it,
+It has run on one cart, on FW5 with this project's firmware mod and on FW6
+with EZ Flash's loader and with the mod's. On FW4, and on FW5 as EZ Flash
+released it, it has not been tried: this kernel is larger than the stock
+one (256 KB, or 512 KB with Chinese). If the cart does not start with it,
 put the old ezgb.dat back.
+
+Some features need the firmware mod below: color themes and the color
+picker, the jump past the boot ROM for color games, and a fast launch
+that never loads the kernel. Without it the kernel shows what the console
+and firmware can do and leaves the rest out.
 
 
 4. Checksums
@@ -55,9 +60,19 @@ put the old ezgb.dat back.
 5. Firmware
 -----------
 
-A firmware updater rewrites the cart's FPGA configuration. One that is
-interrupted, or built for another cart, can leave the cart starting from
-its fallback image only. Run one on full batteries and do not switch off
-until it says it is done.
+The firmware is optional and separate from the kernel. An updater is a
+Game Boy program: copy it to the card, start it from the file list like a
+game, follow what it says, and switch off when it is done. The HELP tab
+then shows the firmware and its MOD version.
+
+An updater rewrites the cart's FPGA configuration. It writes the second of
+two images and never the first, so a write that is cut short leaves the
+cart starting from the first, and the updater can be run again. What that
+does not cover is an image that is written whole and starts, but cannot
+read the card: then no updater can be started, and the cart needs a flash
+programmer. Run it on full batteries, with a card the cart reads without
+trouble, and do not switch off until it says it is done.
+
+To go back, run EZ Flash's updater for the firmware you had.
 
 @FIRMWARE@

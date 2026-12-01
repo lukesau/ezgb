@@ -78,7 +78,7 @@ size has not been tried, here or there.
 ## Changes
 
 `diff -r --strip-trailing-cr kernel/stock-1.06 kernel/mod-1.06` shows all of
-them. The version is in `VERSION` and shows on the HELP tab as `MOD 0.1`,
+them. The version is in `VERSION` and shows on the HELP tab as `MOD 1.0`,
 under the site.
 
 | Change | Files |
@@ -93,7 +93,7 @@ under the site.
 | A launch jumps past the boot ROM when the console allows it; the kernel sets the palettes in CGB mode | `source/launch.s`, `source/ezcfg.c`, `source/GBcard_OP.c`, `source/main.c`, `makefile` |
 | Fast launch: `FLAUNCH=` starts a game at power-on | `source/ezcfg.c`, `source/main.c` |
 | The load box stays at `Loading...` until the screen goes off, with no delay: the source as received then shows `LOAD OK!` for 0.4 s, or a new save's line for 0.6 s | `source/Bank_fun.c` |
-| Development only, in a `make mod-1.06 DEBUG=1` build (`release/en/ezgb-debug.dat`, intermediates in `build/debug`, the HELP tab says `MOD 0.1 DEBUG`; `MOD_DEBUG` in C and in `build/debug.inc` for the assembly), the only thing it adds: the loaded game is summed and compared with its header's global checksum before the hand-over, up to 4 MB. A sum that differs gives a black screen until A, then the launch goes on. The screen is off (white) while it sums. `DEBUG=1 ROMCHECK=0` is a debug build without it. About 6 s a megabyte on a DMG by the cycle count; a ROM whose header is wrong fails it | `source/launch.s`, `makefile`, `source/ui_text.h` |
+| Development only, in a `make mod-1.06 DEBUG=1` build (`release/en/ezgb-debug.dat`, intermediates in `build/debug`, the HELP tab says `MOD 1.0 DEBUG`; `MOD_DEBUG` in C and in `build/debug.inc` for the assembly), the only thing it adds: the loaded game is summed and compared with its header's global checksum before the hand-over, up to 4 MB. A sum that differs gives a black screen until A, then the launch goes on. The screen is off (white) while it sums. `DEBUG=1 ROMCHECK=0` is a debug build without it. About 6 s a megabyte on a DMG by the cycle count; a ROM whose header is wrong fails it | `source/launch.s`, `makefile`, `source/ui_text.h` |
 | With SORT BY PLAYS off a launch counts nothing and writes nothing to `/.ezgbplays`. The file is still read at boot, since it carries the stars and the setting, and written on a star or a change of the setting | `source/plays.c` |
 | The fast-load key on every console: `$7FD3 = 0`, `$7FD4 = $11` before a load, as the 0918 mod writes it, where the source as received writes `$7FD4 = 0` and is fast on a color console only ([firmware-diff.md](../../stage0/docs/firmware-diff.md)). Not timed on a cart | `source/Bank_fun.c`, `source/sdlist.c`, `source/ezgb_hw.h` |
 | SGB BOOT: the header packets a Super Game Boy needs | `source/sgb.s`, `source/ezcfg.c`, `makefile` |
