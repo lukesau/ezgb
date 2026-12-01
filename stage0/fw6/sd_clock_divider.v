@@ -29,29 +29,29 @@
 
 module sd_clock_divider (
     input clk_mode,
-    input [4:0] divider_reg,        // the register file's divider, in another clock domain
+    input [5:0] divider_reg,        // the register file's divider, in another clock domain
     input rst_edge,                 // the console /RESET edge (reset_edge)
     output sd_clk
 );
-    reg [4:0] divider_s1, divider_s2, clock_div;
+    reg [5:0] divider_s1, divider_s2, clock_div;
     reg sd_clk_r;
     assign sd_clk = sd_clk_r;
-    initial begin divider_s1 = 5'd0; divider_s2 = 5'd0; clock_div = 5'd0; sd_clk_r = 1'b0; end
+    initial begin divider_s1 = 6'd0; divider_s2 = 6'd0; clock_div = 6'd0; sd_clk_r = 1'b0; end
     always @(posedge clk_mode or posedge rst_edge)
         if (rst_edge) begin
-            divider_s1 <= 5'd0;
-            divider_s2 <= 5'd0;
+            divider_s1 <= 6'd0;
+            divider_s2 <= 6'd0;
         end else begin
             divider_s1 <= divider_reg;
             divider_s2 <= divider_s1;
         end
     always @(posedge clk_mode or posedge rst_edge)
         if (rst_edge) begin
-            clock_div <= 5'd0;
+            clock_div <= 6'd0;
             sd_clk_r <= 1'b0;
         end else if (clock_div == divider_s2) begin
-            clock_div <= 5'd0;
+            clock_div <= 6'd0;
             sd_clk_r <= ~sd_clk_r;
         end else
-            clock_div <= clock_div + 5'd1;
+            clock_div <= clock_div + 6'd1;
 endmodule

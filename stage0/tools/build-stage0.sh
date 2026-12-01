@@ -14,8 +14,10 @@
 #   3. build-ise.sh: synthesis, place and route, bitgen on the build host,
 #      and its block RAMs decoded back to the stage1 and programs that went in
 #   4. the proof: stock slot B exported (fpga/<fw>, from the official
-#      updater) and the result proven equivalent to it (prove-ise.py); FW5's
-#      block files come from fw5-prove.sh (fpga/fw5-nx/edge/blk)
+#      updater; FW6's is fpga/fw6-1130, the export of the build of
+#      2026-11-30, which has no updater to take it from) and the result
+#      proven equivalent to it (prove-ise.py); FW5's block files come from
+#      fw5-prove.sh (fpga/fw5-nx/edge/blk)
 #   5. the updater, when LABEL and OUT.gb are given: its program built from
 #      source (stage0/updater) with the new slot B after it
 # Only step 4 needs anything of EZ Flash's. PROVE=0 skips it, for a build
@@ -27,21 +29,22 @@ host=${BUILD_HOST:?set BUILD_HOST to the build host}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 stage1=${STAGE1:-ours}; patches=${PATCHES:-1}; prove=${PROVE:-1}
 case $fw in
-fw4)      stock_updater=$repo/tools/ezflashjr/official/2020-03-10_FW4_K1.04e/Update_FW4.gb
+fw4)      stock_updater=$repo/tools/ezflashjr/official/2020-03-10_FW4_K1.04e/Update_FW4.gb; exp=fw4
           layout=; decomp=fw4; blocks=; bank2_psm=fw4/picoblaze/X3Y25.psm; bank2_def=
           bank2=D0X3Y25; bank1=D0X3Y29; bank1_psm=fw4/picoblaze/X3Y29.psm; bank1_patch= ;;
-fw5-0918) stock_updater=$repo/tools/ezflashjr/official/2021-09-18_FW5_K1.05e/Update_FW5_2021-9-18.gb
+fw5-0918) stock_updater=$repo/tools/ezflashjr/official/2021-09-18_FW5_K1.05e/Update_FW5_2021-9-18.gb; exp=fw5-0918
           layout="--layout fw5-0918"; decomp=fw5
           blocks="--blocks $repo/fpga/fw5-nx/edge/blk"; bank2_psm=fw4/picoblaze/X3Y25.psm; bank2_def=
           bank2=D0X3Y5; bank1=D0X3Y1; bank1_psm=fw5-0918/picoblaze/bank1.psm
           bank1_patch=$repo/stage0/sd-recover-fw5-0918.psm
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377" ;;
 # FW6: stage1 is FW5-0918's stored as bytes, bank 2 has its own listing
-# (one instruction fewer), and the read patch's two routines sit a word lower
-fw6)      stock_updater=$repo/tools/ezflashjr/official/2026-11-27_FW6_K1.06e/Update_FW6_20261127.gb
+# (one instruction fewer), and the read patch's two routines sit a word lower.
+# The build of 2026-11-30 came as a bitstream, not in an updater
+fw6)      stock_updater=; exp=fw6-1130
           layout="--layout fw6"; decomp=fw5; blocks=
-          bank2=D0X19Y25; bank2_psm=fw6/picoblaze/bank2.psm; bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
-          bank1=D0X19Y29; bank1_psm=fw6/picoblaze/bank1.psm
+          bank2=D0X19Y5; bank2_psm=fw6/picoblaze/bank2.psm; bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
+          bank1=D0X19Y1; bank1_psm=fw6/picoblaze/bank1.psm
           bank1_patch=$repo/stage0/sd-recover-fw5-0918.psm
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377" ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
@@ -50,7 +53,7 @@ db=${S3DB:-$repo/fpga/db/spartan3.zstd}
 export S3DB=$db
 
 if [ "$prove" != 0 ]; then
-    [ -f "$repo/fpga/$fw/design.v" ] || [ -f "$stock_updater" ] || { echo "no stock export (fpga/$fw) or official updater ($stock_updater): PROVE=0 builds without the proof" >&2; exit 1; }
+    [ -f "$repo/fpga/$exp/design.v" ] || [ -f "$stock_updater" ] || { echo "no stock export (fpga/$exp) or official updater ($stock_updater): PROVE=0 builds without the proof" >&2; exit 1; }
     [ -z "$blocks" ] || [ -f "$repo/fpga/fw5-nx/edge/blk/picoblaze.blk" ] || { echo "run stage0/tools/fw5-prove.sh first (fpga/fw5-nx)" >&2; exit 1; }
 fi
 
@@ -104,7 +107,7 @@ if [ "$prove" = 0 ]; then
     echo "built, not proven (PROVE=0): $w/proj/top.raw"
 else
 # 4. the proof against stock
-exp=$repo/fpga/$fw
+exp=$repo/fpga/$exp
 if [ ! -f "$exp/design.v" ]; then
     mkdir -p "$exp"
     python3 -c "import sys; d = open(sys.argv[1], 'rb').read(); open(sys.argv[2], 'wb').write(d[0x8000:0x8000 + 149516])" \

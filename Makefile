@@ -30,7 +30,7 @@
 #   make stage0-fw6 BUILD_HOST=<host>   the same for FW6:
 #                                       Update-fw6-ise.gb, versioned by
 #                                       stage1/VERSION.fw6. The proof needs its
-#                                       export in fpga/fw6 (stage0/fw6/README.md)
+#                                       export in fpga/fw6-1130 (stage0/fw6/README.md)
 #
 # The 1.06 kernel, from EZ Flash's source, with GBDK-2020 4.5.0 in
 # tools/gbdk-2020-4.5.0 (or GBDK2020=<its gbdk folder>):
@@ -83,7 +83,7 @@ $(OUT)/Update-fw5-0918-ise.gb: FORCE
 stage0-fw6: $(OUT)/Update-fw6-ise.gb
 
 $(OUT)/Update-fw6-ise.gb: FORCE
-	VERSION_FILE=$(CURDIR)/stage1/VERSION.fw6 stage0/tools/build-stage0.sh fw6 "FW6 MOD $(MOD6)" $@
+	VERSION_FILE=$(CURDIR)/stage1/VERSION.fw6 stage0/tools/build-stage0.sh fw6 "To FW6-MOD $(MOD6)" $@
 
 GBDK2020 ?= $(CURDIR)/tools/gbdk-2020-4.5.0/gbdk
 

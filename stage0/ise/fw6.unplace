@@ -9,4 +9,8 @@ u_logic/u_picoblaze_ports/rd_q
 u_logic/u_picoblaze/carry
 u_logic/u_pb_periph/wrote_dl_s2
 u_logic/u_pb_periph/rtc_set_s2
-u_logic/u_picoblaze/port_id_1b
+u_logic/u_picoblaze/port_id_3b
+u_logic/u_sd_fifo_filler/rx_wp_s_4
+u_logic/u_sd_fifo_filler/rx_wp_s_1
+u_logic/u_pb_periph/wrote_m_s2
+u_logic/u_pb_periph/rtc_set_s1

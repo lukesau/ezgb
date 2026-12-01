@@ -56,7 +56,7 @@ module picoblaze (
     output reg [9:0] pc,
     output reg int_ack,
     output reg [7:0] port_id,
-    output reg port_id_1b,          // a second copy of port_id[1]
+    output reg port_id_3b,          // a second copy of port_id[3]
     output reg [7:0] out_port,
     output reg read_strobe,
     output reg write_strobe,
@@ -122,7 +122,7 @@ module picoblaze (
 
     // ---- flags
     wire parity = ^logical;
-    wire carry_next = (ir[16] & !ir[15] & ir[13])       ? parity   // TEST
+    wire carry_next = (ir[16] & !ir[15] & ir[13] & parity) ? 1'b1  // TEST, odd parity
                     : (ir[16] & !ir[17] & arith_carry) ? 1'b1
                     : !ir[15]                     ? shift_carry
                     : ir[17]                      ? saved_carry    // RETURNI
@@ -136,7 +136,7 @@ module picoblaze (
         output_store <= !active_int & io_op;
         flag_enable  <= !ir[17] & (ir[16] | ir[15]) | is_shift | (ir[17] & ir[16] & ir[15] & !ir[14]);
         port_id      <= sy_kk;
-        port_id_1b   <= sy_kk[1];
+        port_id_3b   <= sy_kk[3];
         out_port     <= sx;
         int_ack      <= active_int;
         if (active_int) begin

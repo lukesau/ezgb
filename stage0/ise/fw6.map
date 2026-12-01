@@ -1,4 +1,4 @@
 -t 2
 # the placer's cost table, kept from the build of 2026-11-24, whose default
-# placement left three hold paths short; the build of 2026-11-27 meets every
-# constraint with it
+# placement left three hold paths short; the builds of 2026-11-27 and
+# 2026-11-30 meet every constraint with it

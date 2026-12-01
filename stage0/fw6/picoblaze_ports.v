@@ -13,7 +13,7 @@
 //          INPUT A0 reads 0, so the program's dbg_putc, which waits
 //          while A0 bit 2 is set, never waits
 //
-// port_id_1b is a second copy of port_id[1] in the PicoBlaze, which the
+// port_id_3b is a second copy of port_id[3] in the PicoBlaze, which the
 // in_port mux reads.
 //
 // Proven in the whole-design proof (stage0/tools/fw6-prove.sh). FW4's
@@ -71,7 +71,7 @@ module picoblaze_ports (
     input rst_prev,                 // and its last value: low after high restarts the PicoBlaze
     // the core
     input [7:0] port_id,
-    input port_id_1b,               // the PicoBlaze's second copy of port_id[1]
+    input port_id_3b,               // the second copy of port_id[3] in the PicoBlaze
     input [7:0] out_port,
     input read_strobe,
     input write_strobe,
@@ -201,7 +201,7 @@ module picoblaze_ports (
     end
 
     // ---- the in_port mux, on the falling edge
-    wire [7:0] pid = {port_id[7:2], port_id_1b, port_id[0]};
+    wire [7:0] pid = {port_id[7:4], port_id_3b, port_id[2:0]};
     always @(negedge clk_pb)
         if (pid == wb_adr_i) in_port <= {6'd0, sd_done, sd_done};
         else case (pid)
@@ -237,6 +237,6 @@ module picoblaze_ports (
         endcase
 
 `ifdef FORMAL
-    always @* env_pid: assume (port_id_1b == port_id[1]);
+    always @* env_pid: assume (port_id_3b == port_id[3]);
 `endif
 endmodule

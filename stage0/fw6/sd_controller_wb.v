@@ -71,7 +71,7 @@ module sd_controller_wb (
     output reg [9:0] blksize_m,
     output reg bus_4bit_m,              // controll_setting_reg
     output reg [4:0] cmd_int_enable_m,
-    output reg [4:0] clock_divider_m,   // the clock divider's divider_reg
+    output reg [5:0] clock_divider_m,   // the clock divider's divider_reg
     output reg [4:0] data_int_enable_m,
     output reg [7:0] blkcnt_m,
     output reg [31:0] dma_addr_m,       // [1:0] cross as the byte alignment; the rest is the FIFO filler's
@@ -122,7 +122,7 @@ module sd_controller_wb (
                     CONTROLLER:   bus_4bit_m <= wb_dat_i[0];
                     CMD_ISER:     cmd_int_enable_m <= wb_dat_i[4:0];
                     CMD_ISR:      cmd_int_rst <= 1'b1;
-                    CLOCK_D:      clock_divider_m <= wb_dat_i[4:0];
+                    CLOCK_D:      clock_divider_m <= wb_dat_i[5:0];
                     DATA_ISR:     data_int_rst <= 1'b1;
                     DATA_ISER:    data_int_enable_m <= wb_dat_i[4:0];
                     DST_SRC_ADDR: dma_addr_m <= wb_dat_i;
@@ -153,7 +153,7 @@ module sd_controller_wb (
                 DATA_TIMEOUT: wb_dat_o <= {24'd0, data_timeout_m};
                 CMD_ISR:      wb_dat_o <= {27'd0, cmd_int_status_m};
                 CMD_ISER:     wb_dat_o <= {27'd0, cmd_int_enable_m};
-                CLOCK_D:      wb_dat_o <= {27'd0, clock_divider_m};
+                CLOCK_D:      wb_dat_o <= {26'd0, clock_divider_m};
                 CAPA:         wb_dat_o <= {16'd0, CAPABILIES_REG};
                 DATA_ISR:     wb_dat_o <= {27'd0, data_int_status_m};
                 BLKCNT:       wb_dat_o <= {24'd0, blkcnt_m};

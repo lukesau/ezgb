@@ -3,8 +3,8 @@
 #
 #   stage0/tools/fw6-prove.sh [EXPORTDIR [OUT]]
 #
-# EXPORTDIR is an export-netlist.sh directory of FW6 (default fpga/fw6),
-# OUT the work directory (default fpga/fw6-nx). FW6 is a new place and
+# EXPORTDIR is an export-netlist.sh directory of FW6 (default fpga/fw6-1130),
+# OUT the work directory (default fpga/fw6-1130-nx). FW6 is a new place and
 # route of FW5-0918 with its logic packed into other LUTs, so the nets
 # between FW5's blocks are not there to cut it by. It is proven in one
 # piece instead, matched at the registers:
@@ -27,8 +27,8 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../.." && pwd)
-exp=$(cd "${1:-$top/fpga/fw6}" && pwd)
-W=${2:-$top/fpga/fw6-nx}
+exp=$(cd "${1:-$top/fpga/fw6-1130}" && pwd)
+W=${2:-$top/fpga/fw6-1130-nx}
 out=$W/top; lib=$top/stage0/lib; f6=${F6:-$top/stage0/fw6}
 mkdir -p "$out" && cd "$top"
 python3 "$here/fw5-noedge.py" --keep-edge --other-build "$exp/design.v" "$W/design.v" > "$W/noedge.log" || { cat "$W/noedge.log"; exit 1; }

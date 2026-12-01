@@ -1,16 +1,33 @@
 # FW5-0918 against FW6
 
 FW6 is the firmware EZ Flash released with kernel 1.06e. This page
-describes the build of 2026-11-27 (`Update_FW6_20261127.gb`), which
-replaced the one of 2026-11-24 after EZ Flash withdrew that. Its updater
-writes slot B only, like FW4's and FW5's, and the updater's program is
+describes the build of 2026-11-30, a bitstream (`gbc_top.bit`) EZ Flash
+sent after the release of 2026-11-27 (`Update_FW6_20261127.gb`), with the
+SD clock divider's sixth bit back. It came without an updater: FW6's
+updater writes slot B only, like FW4's and FW5's, and its program is
 FW5's with another label and a longer wait
-([stage0/updater](../updater/README.md)). The whole of its slice logic is
-proven against readable Verilog ([stage0/fw6/](../fw6/README.md)), so
-everything below is read from the design, not from testing: FW6 has not
-been run on a cart here. What sits outside the slices, the clock buffers
-and what feeds them, is read from the bitstream and not part of that
-proof.
+([stage0/updater](../updater/README.md)), so the one built here from
+source carries this build. The whole of its slice logic is
+proven against readable Verilog ([stage0/fw6/](../fw6/README.md)), and
+everything below is read from the design. What sits outside the slices,
+the clock buffers and what feeds them, is read from the bitstream and not
+part of that proof.
+
+On 2026-11-30 it ran on an FW5 cart here four ways: as received, with our
+stage1, with the two PicoBlaze patches as well, and built by ISE from the
+readable Verilog. Each booted, listed the card, started games and kept
+the clock. That is one cart and one afternoon, not a test of what the
+sections below say.
+
+> **Correction (2026-11-30).** From 2026-11-27 this page and `stage0/fw6`
+> described the release of that day. The build of 2026-11-30 differs from
+> it where [The build of 2026-11-27](#the-build-of-2026-11-27) says. What
+> the page said of the SD clock divider (five bits, 767 kHz for
+> identification), of the 4-bit data cycle count (FW4's), of the carry
+> (wrong after COMPARE only) and of where stage1's block RAMs sit was true
+> of that release and is not true of this build. An FW6 mod built from
+> this tree before this date, by either route, is the release of
+> 2026-11-27 with our stage1 and patches.
 
 > **Correction (2026-11-27).** From 2026-11-24 this page and `stage0/fw6`
 > described the build released that day (`Update_FW6_20261124.gb`), which
@@ -34,7 +51,7 @@ proof.
 | | FW5-0918 | FW6 |
 |---|---|---|
 | The version byte (`$7FC0 = 4`) | `$05` | `$06` |
-| SD identification clock | divider `$48`, 336 kHz | the program loads `$3F`; the divider keeps five bits, so `$1F`: 767 kHz |
+| SD identification clock | divider `$48`, 336 kHz | divider `$3F`, 383.5 kHz |
 | The PicoBlaze's clock | stopped in a game unless `$7F37` bit 7 is set | runs always; `$7F37` bit 7 has no register |
 | A game's clock (MBC3) | the PicoBlaze computes it from the clock chip | counters in the FPGA |
 | Loading that clock | the kernel writes `$A018-$A01C`, the PicoBlaze takes it from there | the same write loads the counters directly, as a game's write does |
@@ -56,7 +73,7 @@ The first program differs in two words:
 | Word | FW5-0918 | FW6 | |
 |---|---|---|---|
 | `$035` | `JUMP game_clock` | `JUMP idle` | the PicoBlaze no longer computes a game's clock; the routine is still there, never run |
-| `$120` | `LOAD s0, 48` | `LOAD s0, 3F` | the SD clock divider `sdc_init` sets for card identification. The clock is CLK2X / (2 x (divider + 1)), and FW6's divider keeps bits 4:0 of what is written ([sd_clock_divider.v](../fw6/sd_clock_divider.v)), so `$3F` divides as `$1F`: 49.09 MHz / 64 = 767 kHz, where FW5's `$48` gives 336 kHz. The SD specification allows 400 kHz for identification |
+| `$120` | `LOAD s0, 48` | `LOAD s0, 3F` | the SD clock divider `sdc_init` sets for card identification. The clock is CLK2X / (2 x (divider + 1)), and FW6's divider keeps bits 5:0 of what is written ([sd_clock_divider.v](../fw6/sd_clock_divider.v)), all of `$3F`: 49.09 MHz / 128 = 383.5 kHz, where FW5's `$48` gives 336 kHz. The SD specification allows 400 kHz for identification |
 
 `rtc_init` is FW5's: it resets the clock chip when the seconds register's
 bit 7 (power was lost) is set.
@@ -113,7 +130,7 @@ longer jumps to.
 FW5 stores stage1's first 16 KB as eight block RAMs of one bit each and
 the next 2 KB as bytes in a ninth, and registers the address bits that
 pick between them. FW6 stores it as bytes, 2 KB to a block RAM, nine in
-address order (`X3Y17 X3Y1 X3Y25 X3Y13 X3Y21 X3Y5 X3Y29 X3Y9 X19Y17`),
+address order (`X3Y29 X3Y21 X19Y25 X3Y5 X19Y21 X3Y9 X19Y29 X3Y17 X3Y25`),
 all enabled together, and registers the byte that A14-A11 pick
 ([gb_bus.v](../fw6/gb_bus.v)). The contents are FW5-0918's stage1 with
 `$FF` after its last byte, and a read past `$47FF` gives `$FF` where
@@ -143,16 +160,14 @@ The registers are narrower than FW5's
 
 | | FW4, FW5 | FW6 |
 |---|---|---|
-| Clock divider | 8 bits | 5 bits |
+| Clock divider | 8 bits | 6 bits |
 | Command timeout and its watchdog | 16 bits | 8 bits |
 
-The program writes 0 to the timeout, so that width changes nothing it
-does. The divider's does: see `$120` above.
+The program writes 0 to the timeout and no divider above `$3F`, so
+neither width changes anything it does.
 
-In 4-bit mode the data cycle count is FW4's again,
-`((blksize | 4) << 1) + 2` where FW5-0918 has `(blksize << 1) + 2`
-([sd_data_serial.v](../fw6/sd_data_serial.v)). With 512-byte blocks the
-two are equal.
+The data lines are FW5-0918's module as it is
+([sd_data_serial.v](../fw5-0918/sd_data_serial.v)).
 
 ## The PicoBlaze's timer
 
@@ -162,7 +177,7 @@ debug bytes: `dbg_putc` waits while `A0` bit 2 is set. FW6 has no timer.
 once in its ten call sites. The delay routines are loops and do not use
 it.
 
-## The PicoBlaze's carry on COMPARE
+## The PicoBlaze's carry on COMPARE and TEST
 
 In FW4 and FW5 an arithmetic instruction loads the carry flag with its
 carry. FW6's carry chain reads that carry in its select
@@ -202,6 +217,26 @@ Both carts dumped here have 42 good records, with `$16` and `$5C` in
 that byte. This follows from the logic and the listings and is not
 tested.
 
+**TEST.** A TEST loads the carry with the parity of its result. In this
+build an odd parity sets the flag, and an even one does not clear it: the
+flag then takes the same shift carry, bit 7 of the first operand, or
+bit 0 when bit 3 of the instruction word is set. The programs test the
+carry after a TEST in four routines. Three come out as in FW5 (the DNA
+read, the SPI read and the I2C bit read). The fourth is `i2c_read_ack`
+(bank 1 `$2D2`, `TEST s5, 01`), whose callers return on carry: it reads a
+NACK that is not there when bit 6 of the byte just written is 1. So
+`rtc_write` returns before `i2c_stop` after a data byte with bit 6 set,
+which is a seconds or minutes value of 40 to 59 or a year of 40 to 79.
+The byte is already written by then, and the next transaction opens with
+a start condition on a bus left without a stop. On the cart, the clock
+set to 13:41 read back right after a power cycle (2026-11-30).
+
+The carry select has come out three ways in the FW6 builds read here:
+wrong after TEST in the test build, after COMPARE in the two releases,
+and after both in this one. That is what a synthesis tool's choice looks
+like and not a change in the source, and it has to be read again from
+each new build.
+
 ## The other differences
 
 None of these changes what the cart does:
@@ -210,16 +245,35 @@ None of these changes what the cart does:
 |---|---|
 | Save page in game mode | page bits 4 and 5 take RAM bank register bits 6 and 5, where FW5 takes 5 and 6. The register's bits 7:4 are always written as one value ([psram_ctrl.v](../fw6/psram_ctrl.v)) |
 | The loader's busy flag | one register and a copy half a clock later for the write clock's buffer, where FW5 keeps two copies |
-| PicoBlaze `port_id` | bit 1 has a second register, which the input mux reads |
+| PicoBlaze `port_id` | bit 3 has a second register, which the input mux reads |
 | PicoBlaze OUTPUT `A5-A9` | no registers behind them ([picoblaze_ports.v](../fw6/picoblaze_ports.v)) |
 | PicoBlaze INPUT `A5-A9` | the value to load, with 0 in the bits FW6 does not keep |
+
+## The build of 2026-11-27
+
+`Update_FW6_20261127.gb` is the release, and what a cart updated with EZ
+Flash's package runs. Read the same way (its export is `fpga/fw6`), it
+differs from the build above in this:
+
+| | 2026-11-27 | 2026-11-30 |
+|---|---|---|
+| SD clock divider | 5 bits: `$3F` divides as `$1F`, 767 kHz for identification, over the SD specification's 400 kHz | 6 bits: 383.5 kHz |
+| 4-bit data cycle count | FW4's, `((blksize \| 4) << 1) + 2` | FW5's, `(blksize << 1) + 2`; equal for 512-byte blocks |
+| The carry after TEST | the parity, as in FW4 and FW5 | [as above](#the-picoblazes-carry-on-compare-and-test) |
+| The second `port_id` register | bit 1 | bit 3 |
+| Stage1's block RAMs | `X3Y17 X3Y1 X3Y25 X3Y13 X3Y21 X3Y5 X3Y29 X3Y9 X19Y17` | other places, the same bytes |
+| The PicoBlaze's programs | `X19Y29` and `X19Y25` | `X19Y1` and `X19Y5`, the same words |
+| Flip-flops | 2,306 | 2,310 |
+
+The command timeout's eight bits, the clocks, the game clock, the
+programs and the carry on COMPARE are the same in both.
 
 ## The build of 2026-11-24
 
 `Update_FW6_20261124.gb` was the first release, withdrawn by EZ Flash on
 2026-11-26 for "a small bug" they did not name. Read the same way (its
-export is kept as `fpga/fw6-1124`), it differs from the build above in
-this:
+export is kept as `fpga/fw6-1124`), it differs from the release of
+2026-11-27 in this:
 
 | | 2026-11-24 | 2026-11-27 |
 |---|---|---|
