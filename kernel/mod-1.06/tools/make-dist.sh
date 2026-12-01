@@ -35,6 +35,7 @@ commit=$(git -C "$repo" rev-parse HEAD)
 for lang in en zh; do
     make -s -C "$here" GBDK="$gbdk" LANG=$lang clean
     rm -f "$here/release/$lang/ezgb.dat"
+    mkdir -p "$here/build"
     make -s -C "$here" GBDK="$gbdk" LANG=$lang all > "$here/build/dist-$lang.log" 2>&1 \
         || { tail -20 "$here/build/dist-$lang.log" >&2; exit 1; }
     # lcc can fail a link and still return 0
