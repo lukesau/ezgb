@@ -129,7 +129,7 @@ tools are built here (`stage0/tools/s3decode`) with the database in
 `fpga/db` and FW6's slot B image in `fpga/cart/fw6-1130.bin`:
 
 ```bash
-BUILD_HOST=local stage0/tools/build-stage1-updater.sh fw6 "FW6 MOD 0.1" out-fw6.gb
+BUILD_HOST=local stage0/tools/build-stage1-updater.sh fw6 "To FW6-MOD 1.0" out-fw6.gb
 STAGE1=stock PATCHES=0 BUILD_HOST=local stage0/tools/build-stage1-updater.sh fw6    # the check: exactly stock's slot B
 ```
 

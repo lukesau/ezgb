@@ -49,7 +49,7 @@ anything of EZ Flash's, and `PROVE=0` skips it.
 FW6 ([../fw6](../fw6/README.md)) builds the same way:
 
 ```bash
-make stage0-fw6 BUILD_HOST=<build host>   # Update-fw6-ise.gb, labeled FW6 MOD 0.1
+make stage0-fw6 BUILD_HOST=<build host>   # Update-fw6-ise.gb, labeled To FW6-MOD 1.0
 ```
 
 Its top is `stage0/fw6/fw6_top.v`, its 2,310 flip-flops sit in FW6's stock
