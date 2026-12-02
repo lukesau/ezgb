@@ -30,6 +30,8 @@ RTC=2026-09-08 10:15:32
 | `AUTOSAVE` | `0` or `1`: a copy of the SET tab's AUTO SAVE box | the SET tab, every launch |
 | `RTC` | The last good clock reading, as `YYYY-MM-DD HH:MM:SS`. Read as six numbers split on any punctuation, using the last two digits of each | every launch, save backup and TIME SET |
 | `RTCSD` | `0`: turn the clock backup off entirely, the SET tab's `RTC: NO SD` | the SET tab |
+| `RTCCAL` | The clock's drift: one second is added for every this many the clock runs, taken off when negative. `0`: not measured yet. Missing: no correction ([the clock's drift](#the-clocks-drift)). The 1.06 mod only | by hand to turn it on, then TIME SET |
+| `RTCREF` | When the clock was last right, the seconds put in since, and `1` when that was a TIME SET: `2026-12-02 10:15:32 +4 1`. Only in a file with `RTCCAL` | boot and TIME SET |
 
 Path values are at most 120 characters and start with `/`.
 
@@ -92,6 +94,57 @@ difference zeroes the game's clock. `RtcNegClampHook` (`01:7620`) replaces
 the sign test (`01:4e33`): a negative difference is taken as 0 and the
 saved clock is used as it is, so the game only loses the gap. 1.04e has no
 such routine, so the hook is not ported there.
+
+## The clock's drift
+
+The clock's crystal is off by a few seconds a week on a good cart and a
+few a day on a bad one, always the same way, and the PCF8563 has no
+register to trim it. The 1.06 mod corrects it in the kernel
+([rtccal.c](../kernel/mod-1.06/source/rtccal.c)). The 0918 mod keeps the
+two lines as they are and does nothing with them.
+
+**Turning it on.** Add `RTCCAL=0` to the file and set the time on the SET
+tab. Set it again a week or more later, whenever it has visibly drifted:
+the kernel knows how far the clock was off and over how long, and writes
+the rate. From then on the clock is kept right, and every later TIME SET
+refines the rate. With no `RTCCAL` line none of this runs and nothing is
+written.
+
+A rate can be typed in instead. `RTCCAL=43200` is a clock that loses two
+seconds a day (86400 / 43200), `RTCCAL=-86400` one that gains one. It
+counts from the next boot, and is used until a TIME SET measures another.
+A rate faster than a second in 3600, 24 seconds a day, is read as 0.
+
+**At boot.** After the clock check, and only when that raised no prompt:
+the seconds due are the time since `RTCREF` divided by the rate. When the
+clock is five or more seconds from that, it is stepped, and the count in
+`RTCREF` and `RTC=` are written. The anchor stays where it is, so nothing
+is lost to rounding, and a cart that is booted every day is stepped every
+few days. A boot that steps nothing reads nothing more from the card and
+writes nothing.
+
+**At TIME SET.** The new time is the anchor. When the last anchor was a
+TIME SET a week or more before, the rate becomes that span divided by the
+drift over it: the seconds this TIME SET moved the clock plus the ones
+put in since the anchor. Three cases leave the rate as it was:
+
+- under a week since the anchor, where a second of error in the setting is
+  too much of the answer;
+- the part of a change that is within two minutes of a quarter hour or a
+  multiple, which is a time zone or summer time and is taken off first;
+- a drift of more than a second in 3600, which is someone fixing a wrong
+  time, not a crystal.
+
+**When the clock loses its time.** Any of the clock prompts drops
+`RTCREF`. The rate stays, and the next boot starts a new anchor that is
+marked as not a TIME SET, so the TIME SET that follows measures nothing
+from it.
+
+`RTCSD=0` turns this off with the rest.
+
+Whether the chip restarts its second when it is written is not known. If
+it does, each step loses half a second on average. The measured rate
+takes that up at the next TIME SET.
 
 ## The AUTO SAVE backup
 

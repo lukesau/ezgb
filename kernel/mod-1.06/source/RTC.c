@@ -704,6 +704,7 @@ enter2:
 					if(edit_datetime[_MIN]  > 59) edit_datetime[_MIN]  = 0;
 					if(edit_datetime[_SEC]  > 59) edit_datetime[_SEC]  = 0;
 					
+					cfg_timeset_before();	/* mod: the clock as it is, for RTCCAL= */
 					//send time
 					hw_set_page(A000Address_RTC);
 					*((volatile UINT8 *)(Base_RTCbuffer+8))=BCD(edit_datetime[_SEC]);//Seconds_re

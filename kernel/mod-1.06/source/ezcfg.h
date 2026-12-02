@@ -9,6 +9,7 @@ void console_init(void) __banked;		/* first thing in main() */
 void cfg_boot(void) __banked;			/* the card is mounted */
 UINT8 cfg_fastlaunch(void) __banked;		/* boot: 1 when FLAUNCH= is to be launched */
 void cfg_launch(UINT8 count) __banked;			/* a game is about to be loaded */
+void cfg_timeset_before(void) __banked;		/* TIME SET confirmed, before the chip is written */
 void cfg_timeset(const UINT8 *t) __banked;	/* TIME SET confirmed */
 void cfg_autosave_set(UINT8 v) __banked;	/* the AUTO SAVE box changed */
 #define SET_RESUME	2U				/* set_page2's start for the last row of page 1 */

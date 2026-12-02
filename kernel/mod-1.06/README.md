@@ -106,6 +106,8 @@ under the site.
 | A text viewer for `.txt`, `.ini`, `.md` and `.cfg` | `source/textview.c`, `source/rommenu.c` |
 | The daily save backup | `source/savemgr.c`, `source/sdlist.c`, `source/ezcfg.c` |
 | Custom and DV themes, the SLIM font, and the rest of the settings file | `source/ezcfg.c`, `source/font12.c`, `source/font12_data.s`, `source/setpage.c` |
+| The clock's drift corrected: `RTCCAL=` and `RTCREF=` in `/EZGB.CFG`, measured by TIME SET ([docs/ezgb-cfg.md](../../docs/ezgb-cfg.md#the-clocks-drift)). Off without `RTCCAL=`. `tools/test-rtccal.sh` runs the arithmetic on a PC. In SameBoy: a boot steps the clock and writes the count, forward and back, and a TIME SET writes a rate; not run on a cart | `source/rtccal.c`, `source/rtccal.h`, `source/ezcfg.c`, `source/RTC.c`, `tools/test-rtccal.sh`, `makefile` |
+| The status box is in `modbank3.h`'s bank: bank 8 of the Chinese build had no room left for the settings file's two new lines | `source/msgbox.c`, `source/modbank3.h` |
 | `MOD` version line on the HELP tab | `VERSION`, `makefile`, `source/ui_text.h`, `source/Help.c` |
 | The HELP tab laid out as the 0918 mod's: the versions, the site, the mod, where it is from, a blank row between each; in the 12px fonts from x 4 with no `ver:` label. The Chinese build keeps its rows | `source/Help.c` |
 

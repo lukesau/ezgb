@@ -20,7 +20,7 @@
 #include "list12.h"
 #include "font12.h"
 
-#include "modbank2.h"
+#include "modbank3.h"	/* bank 8 of the Chinese build is full */
 
 /* the box's line: s is n characters, in RAM */
 static void msg_draw(const UINT8 *s, UINT8 n)
