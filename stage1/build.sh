@@ -43,21 +43,32 @@ cgb_flag=-c
 case "${STAGE1_CFLAGS:-}" in *-DFORCE_DMG*) cgb_flag=; mod="$mod-DMG" ;; esac
 printf '#define FW_NUMBER %s\n#define FW_TEXT "FW%s-MOD %s"\n' "$fw" "$fw" "$mod" > "$b/version.h"
 CFLAGS="-msm83 --opt-code-size --max-allocs-per-node 20000 -I$here/src -I$b ${STAGE1_CFLAGS:-}"
+# STAGE1_CFLAGS=-DGBP_DEBUG: the Game Boy Player debug build (src/gbp.c), its
+# main in place of main.c's and only what that needs. GBP_BUILD=<n> numbers it
+srcs="$(ls "$here"/src/*.c | grep -v /gbp.c) $b/font8.c $b/icon.c $b/wordmark.c"
+asms="crt0 handoff game_handoff"
+case "${STAGE1_CFLAGS:-}" in *-DGBP_DEBUG*)
+    srcs="$here/src/gbp.c $here/src/fat.c $here/src/fpga.c $here/src/video.c $b/font8.c"
+    asms="crt0 handoff"
+    CFLAGS="$CFLAGS -DGBP_BUILD=\"${GBP_BUILD:-1}\"" ;;
+esac
 rels=""
-for c in "$here"/src/*.c "$b/font8.c" "$b/icon.c" "$b/wordmark.c"; do
+for c in $srcs; do
     o="$b/$(basename "${c%.c}").rel"
     sdcc $CFLAGS -c "$c" -o "$o"
     rels="$rels $o"
 done
-for s in crt0 handoff game_handoff; do
+arels=""
+for s in $asms; do
     sdasgb -plosgff -o "$b/$s.rel" "$here/src/$s.s"
+    arels="$arels $b/$s.rel"
 done
 # _HOME, then _INITIALIZER/_GSINIT after it, must end below _CODE. SDCC puts
 # library routines such as the 32-bit divide in _HOME; the check below fails
 # the build if they ever reach _CODE (they did at $0200 once rtc.c came in)
 sdldgb -n -m -w -i "$b/stage1.ihx" -b _HOME=0x0150 -b _CODE=0x0400 -b _DATA=0xC000 \
     -k "$(dirname "$(which sdcc)")/../share/sdcc/lib/sm83" -l sm83 \
-    "$b/crt0.rel" "$b/handoff.rel" "$b/game_handoff.rel" $rels
+    $arels $rels
 makebin -s 32768 "$b/stage1.ihx" "$b/stage1.raw"
 
 # no two ROM areas may overlap

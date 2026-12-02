@@ -51,6 +51,7 @@ is separate from the kernel mod's.
 | `-DJR_STEP=<n>` | 2 | frames per paint step (4 steps) |
 | `WORDMARK_FLAGS` | `--no-halo` | flags passed to `mkwordmark.py` |
 | `-DFORCE_DMG` | off | a test build that acts as a DMG on a color console ([skip-boot-rom.md](../docs/skip-boot-rom.md#trying-the-dmg-path-on-a-color-console)) |
+| `-DGBP_DEBUG` | off | the Game Boy Player debug build (`src/gbp.c`, issue 16): text only, each boot step written to the screen before it is taken, then the kernel. `GBP_BUILD=<n>` numbers it |
 | `EZGB_ROOT` | this checkout | checkout whose `fpga/` holds the icon tiles and gets `fpga/stage1/` |
 
 Keep `JR_DELAY + 4 * JR_STEP` under `PAUSE_FRAMES`.
@@ -62,6 +63,7 @@ Keep `JR_DELAY + 4 * JR_STEP` under `PAUSE_FRAMES`.
 | `src/main.c` | boot sequence, START/SELECT at power-on, save backup offer, kernel picker ([docs/kernel-picker.md](../docs/kernel-picker.md)), error retry loop |
 | `src/fat.c` | FAT16/FAT32 mount, path lookup, root scan for the kernels, load command, in-place sector writes, file create |
 | `src/fpga.c` | FPGA register writes, SD sector reads and writes, pSRAM pages |
+| `src/gbp.c` | `main()` of a `-DGBP_DEBUG` build, in place of `main.c` |
 | `src/cfg.c` | `EZGB.CFG` parser: `FLAUNCH=` and `BOOTROM=` |
 | `src/game.c` | fast launch: the kernel's game launch done from stage1 |
 | `src/backup.c` | save backup to `/SAVER` before a fast launch, or on SELECT |
