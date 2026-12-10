@@ -22,8 +22,9 @@ Three things here are someone else's and keep their license:
 | FatFs (`ff*.c`, `ff.h`, `ffconf.h`, `diskio.h`, `integer.h`, `ccsbcs.c`, `cc936_zh.c`), `ff_5.c` among them | ChaN's, in the files' headers |
 | The 12px glyph tables | not in this folder: the build packs them from `kernel/mod/font12/font12.txt`, which is drawn from the Tamzen font (`kernel/mod/font12/LICENSE-Tamzen`) |
 
-This is not the mod kernel. The mod with its features is
-[kernel/mod](../mod/README.md), on the 1.05e-0918 base.
+This is the mod kernel since mod 1.0, and what a release is built from.
+The older mod, patches on the 1.05e-0918 base, is
+[kernel/mod](../mod/README.md).
 
 ```sh
 make mod-1.06          # from the repository root: release/en and release/zh

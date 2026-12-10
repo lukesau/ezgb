@@ -35,11 +35,12 @@ save backups in /SAVER, as the stock kernel has them.
 3. What it runs on
 ------------------
 
-It has run on one cart, on FW5 with this project's firmware mod and on FW6
-with EZ Flash's loader and with the mod's. On FW4, and on FW5 as EZ Flash
-released it, it has not been tried: this kernel is larger than the stock
-one (256 KB, or 512 KB with Chinese). If the cart does not start with it,
-put the old ezgb.dat back.
+It has run on two carts, one sold with FW4 and one with FW5, both updated
+to FW6: with FW6 as EZ Flash released it, and with the firmware mod below.
+It has also run on FW5 with this project's firmware mod 2.1. On FW4, and
+on FW5 as EZ Flash released it, it has not been tried: this kernel is
+larger than the stock one (256 KB, or 512 KB with Chinese). If the cart
+does not start with it, put the old ezgb.dat back.
 
 Some features need the firmware mod below: color themes and the color
 picker, the jump past the boot ROM for color games, and a fast launch

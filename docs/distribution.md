@@ -1,12 +1,36 @@
-# Getting a modded kernel: patch or build
+# Getting a modded kernel: download, build or patch
 
-The modded kernel is EZ Flash's firmware with this project's code injected,
-so a built `ezgb.dat` is never posted, GitHub Releases included. Only the
-difference between stock and modded is distributed, as IPS patches.
+Since kernel 1.06 mod 1.0 a release is files built from this repository's
+source: an `ezgb.dat` and a firmware updater. EZ Flash shared the 1.06
+kernel source under the Apache License 2.0, and the FW6 firmware is built
+from this project's Verilog, so nothing in a release is a patched copy of a
+stock file.
 
 | | You need | You run |
 |---|---|---|
-| **Patch** | the official `ezgb.dat` and an `.ips` | the [patcher page](https://lukesau.github.io/ezgb/patcher/), `kernel/tools/kernel-patch.py`, or any IPS patcher |
+| **Download** | the [latest release](https://github.com/lukesau/ezgb/releases/latest) | copy the `.dat` to the card as `ezgb.dat` |
+| **Build** | this repo, GBDK-2020 4.5.0 | `make mod-1.06` |
+
+`make dist-1.06 FIRMWARE=<updater>` writes a release folder,
+`dist/k1.06-mod-N.M/`: both kernels, the updater, `manifest.json` with
+sizes and checksums, `README.txt` and a zip
+([kernel/mod-1.06/tools/make-dist.sh](../kernel/mod-1.06/tools/make-dist.sh)).
+The updater comes from `make stage0-fw6`
+([stage0/ise](../stage0/ise/README.md)). A release is tagged
+`k1.06-mod-N.M`, from `kernel/mod-1.06/VERSION`.
+
+# Mod 7.2 and earlier: patches
+
+The rest of this page is about the mod for kernels 1.04e and 1.05e and for
+FW4 and FW5, last released as
+[mod-7.2](https://github.com/lukesau/ezgb/releases/tag/mod-7.2). That mod
+is EZ Flash's binaries with this project's code injected, so only the
+difference between stock and modded was distributed, as IPS patches. It
+gets no more releases.
+
+| | You need | You run |
+|---|---|---|
+| **Patch** | the official `ezgb.dat` and an `.ips` | `kernel/tools/kernel-patch.py`, or any IPS patcher |
 | **Build** | this repo, rgbds, Python 3 | `kernel/tools/build-kernel.sh` |
 
 Both produce the same bytes.
@@ -98,26 +122,10 @@ patches are made from.
 
 ## The patcher page
 
-`scripts/make-patcher-page.py` writes `dist/patcher/index.html`, one
-self-contained page (template `scripts/patcher/patcher.html`) with every
-kernel and firmware patch inlined. It runs entirely in the browser:
-
-- The chosen file is hashed and patched only when it is a stock file the
-  page knows, always with that file's patch.
-- The result is hashed again before it can be saved.
-- Already patched files, the FW5 2020-7-31 updater and anything unknown are
-  refused.
-- The firmware section stays disabled until the risk notice is
-  acknowledged.
-
-Hashing needs a secure context, so the page has to be served over https.
-`scripts/publish-patcher.sh` builds it onto the `gh-pages` branch and
-pushes; `--hold fw4` keeps a firmware off the page until it has run on a
-cart.
-
-After each successful patch the page requests a 1x1 GIF from lukesau.com
-with the patch id and mod version, so patches can be counted. No file data
-leaves the browser.
+A page at `lukesau.github.io/ezgb/patcher/` applied these patches in the
+browser. It was retired with kernel 1.06 mod 1.0 and now only points at the
+releases. Its source is in the repository's history up to the `mod-7.2`
+tag (`scripts/make-patcher-page.py`, `scripts/patcher/`).
 
 ## Wrong patch
 
@@ -143,6 +151,6 @@ opens where its patch expects (`PatchGuard`, `01:7d70`,
 [patch_guard.c](../kernel/mod/src/patch_guard.c)) and otherwise stops on a
 WRONG PATCH screen before it touches a save.
 
-`kernel-patch.py apply` and `updater apply` refuse a wrong base by md5, and
-the patcher page by SHA-256. The guard and the CRC protect someone using a
+`kernel-patch.py apply` and `updater apply` refuse a wrong base by md5. The
+guard and the CRC protect someone using a
 generic patcher.

@@ -106,46 +106,51 @@ Code that is other people's keeps its license
 
 ![The modded kernel's file browser in its light, dark and DV themes, the theme settings page, the hold-A options menu, and the firmware mod's boot screen](docs/banner.png)
 
-Built on the same work: a nicer menu with themes, fonts, save management
-and fast launch, plus an optional replacement bootloader. It predates the
-source build and is a set of patches on the stock 1.05e-0731 kernel, ported
-to the other two. To build it, add a feature or rebuild a disassembly,
-start with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+A nicer menu with themes, fonts, save management and fast launch, plus an
+optional firmware with a replacement bootloader. Since kernel 1.06 mod 1.0
+it is built from source, on the 1.06 kernel source EZ Flash shared
+([kernel/mod-1.06](kernel/mod-1.06/README.md)), and released as files:
+an `ezgb.dat` to copy to the card and a firmware updater to run from it.
+Nothing has to be patched. To build it or add a feature, start with
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ### Getting it
 
-Use the [patcher page](https://lukesau.github.io/ezgb/patcher/). It checks
-your `ezgb.dat` and applies the right patch in the browser. Copy the result
-to the card root as `ezgb.dat` and keep the stock file to go back. The HELP
-tab shows `MOD N.M` when it's running.
+Download the
+[latest release](https://github.com/lukesau/ezgb/releases/latest):
+
+| File | |
+|---|---|
+| `ezgb-k1.06-mod-N.M-en.dat` | the kernel, English, with the 12px font |
+| `ezgb-k1.06-mod-N.M-zh.dat` | the kernel with Chinese file names |
+| `Update-fw6-mod-N.M.gb` | the firmware updater, optional |
+
+Keep a copy of the `ezgb.dat` on your card, then copy the kernel you picked
+to the card root as `ezgb.dat`. The HELP tab shows `MOD N.M` when it's
+running.
 
 Nothing is flashed: the Jr loads `ezgb.dat` from the microSD card at every
 power-on, so swapping kernels is swapping a file.
 
-To patch by hand, take the IPS for your kernel from the
-[latest release](https://github.com/lukesau/ezgb/releases/latest) and apply
-it to the stock `ezgb.dat` from EZ Flash's
-[firmware package](https://www.ezflash.cn/download/):
-
-| Kernel | Stock `ezgb.dat` md5 |
-|---|---|
-| 1.04e (FW4) | `b8c29fa5a94c37200434e4c72f0cdfea` |
-| 1.05e-0731 (FW5) | `91eb7fc67332ef20b5691029181ff748` |
-| 1.05e-0918 (FW5) | `5238ac5987d23b68a19d40e43af8c786` |
-
-Not sure which one? See
-[which kernel should I choose](docs/kernel-versions.md). This repo never
-redistributes EZ Flash's binaries, so there is no ready-made `ezgb.dat` to
-download ([why, and the other ways to build one](docs/distribution.md)).
-
 #### The firmware mod
 
-Optional and experimental: a new bootloader with a themed splash, fast
-launch, a kernel picker and, on FW5-0918, SD error recovery. Unlike the
-kernel it is flashed, like an official firmware update. An interrupted write
-nearly always falls back to the cart's factory firmware, but in rare cases
-needs hardware tools to repair. The patcher page explains the risk and
-refuses anything but the exact stock updater.
+Optional: FW6 built from this repository's Verilog, with a new bootloader
+(a themed splash, fast launch, missing save files made at boot), the kernel
+in color mode on a GBC or GBA, and SD error recovery. It is not an official
+EZ Flash firmware. Unlike the kernel it is flashed, like an official
+firmware update. An interrupted write nearly always falls back to the
+cart's factory firmware, but in rare cases needs hardware tools to repair.
+The release notes explain the risk.
+
+#### Older kernels and firmware
+
+The mod for kernels 1.04e and 1.05e and for FW4 and FW5 was a set of IPS
+patches on EZ Flash's files, last released as
+[mod-7.2](https://github.com/lukesau/ezgb/releases/tag/mod-7.2). That
+release stays up for carts on those versions and gets no more updates. The
+patcher page that applied the patches in a browser is retired; the patches
+still apply with `kernel/tools/kernel-patch.py` or any IPS tool
+([docs/distribution.md](docs/distribution.md)).
 
 ### Features
 
@@ -212,7 +217,7 @@ kernel/     The menu program
               1.04e/ 1.05e-0731/ 1.05e-0918/   disassembly, symbols and notes per build
               mod/                             the mod: C and asm sources, inject tooling
               stock-1.06/ mod-1.06/            EZ Flash's 1.06 source as received, and
-                                               with this project's fixes (mod 0.1)
+                                               with this project's mod
               tools/                           build, port, inject and release scripts
 stage1/     The bootloader
               decomp/                          EZ Flash's stage1 from source
@@ -225,8 +230,8 @@ stage0/     The FPGA design
               updater/                         the updater from source
               sim/ netlist/ lib/ tools/ docs/  shared: simulation, analysis, tools, write-ups
 docs/       Hardware notes, findings, the mod's feature write-ups
-patches/    IPS patches for the kernel and the firmware updaters, SameBoy stub
-scripts/    Emulator, SD image, patcher page and banner helpers
+patches/    IPS patches of mod 7.2 for the older kernels and updaters, SameBoy stub
+scripts/    Emulator, SD image and banner helpers
 stock.sha1  The hash of every stock binary the build is checked against
 ```
 
