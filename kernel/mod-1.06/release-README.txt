@@ -41,6 +41,10 @@ on FW5 as EZ Flash released it, it has not been tried: this kernel is
 larger than the stock one (256 KB). If the cart
 does not start with it, put the old ezgb.dat back.
 
+On a Game Boy Player, mod 1.0 of this kernel and FW6 mod 1.0 boot and play
+games, with the Player's disc and with Game Boy Interface. A user reported
+this in issue 16 on GitHub.
+
 Some features need the firmware mod below: color themes and the color
 picker, the jump past the boot ROM for color games, and a fast launch
 that never loads the kernel. Without it the kernel shows what the console

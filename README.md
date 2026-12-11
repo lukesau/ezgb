@@ -204,6 +204,11 @@ Each links to a doc with the details.
 - [Faster loading on FW5](stage0/docs/firmware-diff.md) on every console,
   not just a GBC.
 - [Super Game Boy support](docs/sgb-boot.md), after nitro2k01's SGB Enabler.
+- Game Boy Player: kernel 1.06 mod 1.0 and firmware FW6 mod 1.0 boot and
+  play games on a Player, with the Player's disc and with Game Boy
+  Interface, as does FW6 with kernel 1.06e as EZ Flash released them
+  (reported by a user in
+  [issue 16](https://github.com/lukesau/ezgb/issues/16)).
 - [Last ROM](docs/last-rom.md): START relaunches the last game, even after
   the battery dies.
 
