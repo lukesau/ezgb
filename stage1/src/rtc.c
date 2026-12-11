@@ -78,12 +78,22 @@ void rtc_advance(uint8_t *f, int32_t stamp, int32_t now)
     s = f[0];
     m = f[1];
     h = f[2];
-    days = f[3];                        /* DL only: DH bit 0 isn't folded in */
+    days = f[3];
     dh = f[4];
+    if (dh & 0x01)
+        days += 256;
     if (s > 59 || m > 59 || h > 23) {
         s = m = h = dh = 0;
         days = 0;
     }
+    if (dh & 0x40)
+        diff = 0;                       /* a halted clock: no time is added */
+    /* The saved halt and carry flags are not handed on. A game clears both
+     * by writing the clock, and that write is lost at power-off, so they
+     * came back at every launch (Pokemon Crystal then asks for its clock to
+     * be reset each time). The carry is set for the one launch whose added
+     * time takes the days past 511. */
+    dh = 0;
     s += diff % 60;
     if (s > 59) { s -= 60; m++; }
     diff /= 60;
@@ -94,13 +104,12 @@ void rtc_advance(uint8_t *f, int32_t stamp, int32_t now)
     if (h > 23) { h -= 24; days++; }
     diff /= 24;
     days += diff;
-    if (days > 0xFF) {
-        dh = (dh & 0xC1) | 0x01;
-        if (days > 0x1FF) {
-            days &= 0x1FF;
-            dh = (dh | 0x80) & 0xC0;
-        }
+    if (days > 0x1FF) {
+        days &= 0x1FF;
+        dh = 0x80;
     }
+    if (days > 0xFF)
+        dh |= 0x01;
     f[0] = s;
     f[1] = m;
     f[2] = h;

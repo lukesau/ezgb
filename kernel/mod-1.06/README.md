@@ -153,8 +153,9 @@ a game's clock restarts from the time the cart was off. Now, as in the
 released kernel, the saved seconds, minutes, hours and days are kept when
 they are a valid time, and the time the cart was off is added. A cart clock
 that moved back counts as no time passed. Two things go past the release: a
-halted clock (DH bit 6) stays where it was, and DH bit 0 is always day
-bit 8. Read through, not yet run with a clock game.
+halted clock (DH bit 6) gets no time added, DH bit 0 is always day bit 8,
+and the saved halt and carry flags are not handed on (a game clears them
+by writing the clock, and that write is lost at power-off). Read through, not yet run with a clock game.
 
 ### Key repeat
 
