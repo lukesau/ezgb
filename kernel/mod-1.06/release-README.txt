@@ -10,20 +10,19 @@ kernel is changing that file, and putting the old file back undoes it. No
 firmware updater is involved.
 
 
-1. Pick a file
---------------
+1. The file
+-----------
 
-  @NAME@-en.dat   English, with the 12px font
-  @NAME@-zh.dat   English and Chinese file names
+  @NAME@.dat
 
-Both are whole kernels, not patches.
+It is a whole kernel, not a patch.
 
 
 2. Install
 ----------
 
   1. Keep a copy of the ezgb.dat that is on the card's root now.
-  2. Copy the file you picked to the card's root and name it ezgb.dat.
+  2. Copy the file to the card's root and name it ezgb.dat.
   3. Power on. The HELP tab shows MOD @VERSION@.
 
 To go back, put your copy of the old ezgb.dat on the card again.
@@ -39,7 +38,7 @@ It has run on two carts, one sold with FW4 and one with FW5, both updated
 to FW6: with FW6 as EZ Flash released it, and with the firmware mod below.
 It has also run on FW5 with this project's firmware mod 2.1. On FW4, and
 on FW5 as EZ Flash released it, it has not been tried: this kernel is
-larger than the stock one (256 KB, or 512 KB with Chinese). If the cart
+larger than the stock one (256 KB). If the cart
 does not start with it, put the old ezgb.dat back.
 
 Some features need the firmware mod below: color themes and the color

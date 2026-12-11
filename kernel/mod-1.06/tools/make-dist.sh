@@ -1,12 +1,11 @@
 #!/bin/sh
-# The 1.06 mod kernel's release folder: both languages built from clean,
-# named by version, with their checksums, a README and a zip.
+# The 1.06 mod kernel's release folder: the English kernel built from
+# clean, named by version, with its checksums, a README and a zip.
 #
 #   kernel/mod-1.06/tools/make-dist.sh [FIRMWARE.gb ...]
 #
 # Writes dist/k1.06-mod-<version>/ (ignored):
-#   ezgb-k1.06-mod-<version>-en.dat    the English kernel
-#   ezgb-k1.06-mod-<version>-zh.dat    the Chinese one
+#   ezgb-k1.06-mod-<version>.dat       the kernel
 #   manifest.json                      version, commit, size and checksums
 #   README.txt                         kernel/mod-1.06/release-README.txt filled in
 #   ezgb-k1.06-mod-<version>.zip       all of the above
@@ -32,7 +31,7 @@ if [ -n "$dirty" ] && [ "${DIRTY:-0}" = 0 ]; then
 fi
 commit=$(git -C "$repo" rev-parse HEAD)
 
-for lang in en zh; do
+for lang in en; do
     make -s -C "$here" GBDK="$gbdk" LANG=$lang clean
     rm -f "$here/release/$lang/ezgb.dat"
     mkdir -p "$here/build"
@@ -43,8 +42,7 @@ for lang in en zh; do
 done
 
 rm -rf "$out"; mkdir -p "$out"
-cp "$here/release/en/ezgb.dat" "$out/$name-en.dat"
-cp "$here/release/zh/ezgb.dat" "$out/$name-zh.dat"
+cp "$here/release/en/ezgb.dat" "$out/$name.dat"
 for f in "$@"; do cp "$f" "$out/"; done
 
 python3 - "$out" "$name" "$ver" "$commit" "${dirty:-0}" "$here/release-README.txt" "$@" <<'PY'
@@ -59,7 +57,7 @@ def entry(f, **more):
             "sha1": hashlib.sha1(d).hexdigest(), **more}
 
 
-kernels = [entry(f"{name}-en.dat", language="en"), entry(f"{name}-zh.dat", language="zh")]
+kernels = [entry(f"{name}.dat")]
 for k in kernels:
     d = (out / k["file"]).read_bytes()
     # a kernel is whole banks, MBC1, titled EZGB, and never the debug build

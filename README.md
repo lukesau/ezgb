@@ -121,11 +121,10 @@ Download the
 
 | File | |
 |---|---|
-| `ezgb-k1.06-mod-N.M-en.dat` | the kernel, English, with the 12px font |
-| `ezgb-k1.06-mod-N.M-zh.dat` | the kernel with Chinese file names |
+| `ezgb-k1.06-mod-N.M.dat` | the kernel |
 | `Update-fw6-mod-N.M.gb` | the firmware updater, optional |
 
-Keep a copy of the `ezgb.dat` on your card, then copy the kernel you picked
+Keep a copy of the `ezgb.dat` on your card, then copy the kernel
 to the card root as `ezgb.dat`. The HELP tab shows `MOD N.M` when it's
 running.
 

@@ -12,7 +12,7 @@ stock file.
 | **Build** | this repo, GBDK-2020 4.5.0 | `make mod-1.06` |
 
 `make dist-1.06 FIRMWARE=<updater>` writes a release folder,
-`dist/k1.06-mod-N.M/`: both kernels, the updater, `manifest.json` with
+`dist/k1.06-mod-N.M/`: the kernel, the updater, `manifest.json` with
 sizes and checksums, `README.txt` and a zip
 ([kernel/mod-1.06/tools/make-dist.sh](../kernel/mod-1.06/tools/make-dist.sh)).
 The updater comes from `make stage0-fw6`
