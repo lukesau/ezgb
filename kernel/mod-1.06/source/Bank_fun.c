@@ -1039,9 +1039,15 @@ UINT32 Send_different_time(UINT32 lasttime)
 				
 	/* mod: as the released 1.06e does, the saved clock is kept when it is a
 	   valid time and the time the cart was off is added to it. The 11-18
-	   source zeroed it. A clock moved back counts as no time passed. Two
-	   things are the mod's: a halted clock (DH bit 6) stays where it was, as
-	   an MBC3's does, and DH bit 0 is always day bit 8. */
+	   source zeroed it. A clock moved back counts as no time passed. Three
+	   things are the mod's: no time is added to a halted clock (DH bit 6),
+	   DH bit 0 is always day bit 8, and the halt and carry flags of the
+	   saved clock are not handed on. A game clears both by writing the
+	   clock, and that write is lost at power-off: the saved clock is what
+	   the last launch loaded. Handed on, they came back at every launch,
+	   and Pokemon Crystal asks for its clock to be reset whenever it starts
+	   with either set. The carry is set for the one launch whose added time
+	   takes the days past 511. */
 	if((lasttime==0) || (lasttime==0xFFFFFFFF))
 	{
 		Seconds_re=0;
@@ -1069,6 +1075,7 @@ UINT32 Send_different_time(UINT32 lasttime)
 		}
 		if((difference<0) || (Control & 0x40))
 			difference = 0;
+		Control = 0;
 
 		Seconds_re += (difference % 60);
 		if (Seconds_re > 59)
@@ -1095,9 +1102,8 @@ UINT32 Send_different_time(UINT32 lasttime)
 		if (Days > 511)
 		{
 			Days %= 512;
-			Control |= 0x80;		/* day counter carry */
+			Control = 0x80;		/* day counter carry, this launch only */
 		}
-		Control &= 0xC0;
 		if (Days > 0xFF) Control |= 0x01;
 	}
 
