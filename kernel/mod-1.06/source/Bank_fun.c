@@ -1308,20 +1308,23 @@ UINT8 LoadSAVE2SRAM(TCHAR *pfilename,UINT32 filesize)__banked
 			savesize = f_size(&gfil);
 			f_lseek_bank(&gfil, 0x0000);
 			
+			/* mod: the else was on the size bound below, so every save of
+			   128KB or less lost its clock footer here and the game clock
+			   was zeroed at each launch from the kernel. */
 			if((savesize & 0x30) == 0x30)
 			{
 				is_RTCsave =1;
 				savesize = savesize&0xFFFFFF00;
+			}
+			else 
+			{
+				is_RTCsave =0;				
 			}
 
 			/* No cartridge here has more than 128KB of save RAM, so a bigger .sav
 			   is junk: bound the copy loop (256 x 512 bytes) instead of grinding
 			   through whatever size the directory entry claims. */
 			if(savesize > 0x20000UL) savesize = 0x20000UL;
-			else 
-			{
-				is_RTCsave =0;				
-			}
 			
 			for(address=0x0000;address<savesize;address+=0x200)
 			{		
