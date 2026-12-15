@@ -1,9 +1,9 @@
 diff --git a/Core/ezflash_jr.c b/Core/ezflash_jr.c
 new file mode 100644
-index 0000000..8fd3d69
+index 0000000..ad5dfa5
 --- /dev/null
 +++ b/Core/ezflash_jr.c
-@@ -0,0 +1,1232 @@
+@@ -0,0 +1,1237 @@
 +#include "gb.h"
 +#include "ezflash_jr.h"
 +#include <stdarg.h>
@@ -111,25 +111,30 @@ index 0000000..8fd3d69
 +static void soft_patch_sd_init_hang(GB_gameboy_t *gb)
 +{
 +    /* Micro SD init fail path in both 1.04e and 1.05e looks like:
-+     *   or a / jp z, $0eXX / ld hl, $cc2f
++     *   or a / jp z, $XXXX / ld hl, $cc2f
 +     * Soft-patch to always take the success branch so we can explore past the hang
 +     * without implementing SPI-level SD init. Sector I/O is still real via the image. */
 +    for (uint32_t i = 0; i + 7 <= gb->rom_size; i++) {
-+        if (gb->rom[i] != 0xB7 || gb->rom[i + 1] != 0xCA || gb->rom[i + 3] != 0x0E) {
++        /* the target is in bank 0, wherever the build puts SdMenuMain
++         * ($0eXX in the stock kernels) */
++        if (gb->rom[i] != 0xB7 || gb->rom[i + 1] != 0xCA || gb->rom[i + 3] >= 0x40) {
 +            continue;
 +        }
 +        if (gb->rom[i + 4] != 0x21 || gb->rom[i + 5] != 0x2F || gb->rom[i + 6] != 0xCC) {
 +            continue;
 +        }
 +        uint8_t target_lo = gb->rom[i + 2];
++        uint8_t target_hi = gb->rom[i + 3];
 +        gb->rom[i + 0] = 0xC3; /* jp nn */
 +        gb->rom[i + 1] = target_lo;
-+        gb->rom[i + 2] = 0x0E;
++        gb->rom[i + 2] = target_hi;
 +        gb->rom[i + 3] = 0x00; /* nop */
 +        ezjr_status("EZ Jr stub: soft-patched SD init hang at $%04x -> always success\n", i);
 +        return;
 +    }
-+    ezjr_log(gb, "EZ Jr stub: SD init hang pattern not found, no soft-patch applied\n");
++    /* Normal for 1.06 and later, which have no such path. Not through
++     * ezjr_log: the SDL front end shows a message logged here as a pop-up. */
++    ezjr_status("EZ Jr stub: SD init hang pattern not found, no soft-patch applied\n");
 +}
 +
 +static bool try_load_img_path(GB_gameboy_t *gb, const char *path)
@@ -1264,7 +1269,7 @@ index 0000000..bad5bae
 + */
 +
 +enum {
-+    EZJR_SRAM_BANKS = 32,         /* 5-bit page latch on the cart (docs/psram-map.md) */
++    EZJR_SRAM_BANKS = 32,         /* 5-bit page latch on the cart (docs/psram-page-map.md) */
 +    EZJR_SRAM_BANK_SIZE = 0x2000, /* $A000-$BFFF */
 +};
 +
