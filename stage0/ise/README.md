@@ -59,8 +59,10 @@ PicoBlaze programs are assembled from `stage0/fw6/picoblaze/`: bank 1 is
 FW5's with two words changed, bank 2 FW5's less one instruction. Its
 constraints are FW5-0918's without the untimed select of the loader's
 write clock, which FW6 registers; timing is met with them. Built with
-our stage1 and patches, the result is proven equivalent to the build of
-2026-11-30 and runs on a cart. The FW6 mod has a version of its own,
+our stage1 and patches, the logic also has the fix for FW6's ROM load fault
+(`--page-hold`, [fw6.md](../docs/fw6.md#the-rom-load)), and the result is proven
+equivalent to the build of 2026-11-30 with that one clock enable gated.
+`PATCHES=0` leaves it out. The FW6 mod has a version of its own,
 `stage1/VERSION.fw6`.
 
 ## What it takes

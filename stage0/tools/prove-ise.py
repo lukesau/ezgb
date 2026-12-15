@@ -21,6 +21,11 @@ separately, as text. Everything else is hidden, and yosys proves each
 matched register's next state and each port equal (equiv_simple, then
 equiv_induct for what is left).
 
+--page-hold is for a build with mkise.py --page-hold: stock's netlist gets
+the same one change first (the page registers' shared clock enable waits
+for the sequencer's done flag while a load runs), so the proof shows the
+build is stock plus that and nothing else.
+
 Output: ISE_EXPORT/prove/ (the yosys script and log).
 """
 import argparse
@@ -37,6 +42,7 @@ ap.add_argument("proj", type=pathlib.Path)
 ap.add_argument("--fw", default="fw4", help="default: the project's (PROJDIR/fw)")
 ap.add_argument("--blocks", type=pathlib.Path, help="the block files (default the firmware's)")
 ap.add_argument("--swap64", action="store_true", help="RAM64X1S: XDL .S1 holds q0/q1")
+ap.add_argument("--page-hold", action="store_true", help="FW6: the build has the page hold")
 args = ap.parse_args()
 out = args.ise / "prove"
 out.mkdir(parents=True, exist_ok=True)
@@ -339,6 +345,25 @@ if dups:
 print("invariants bound:", ", ".join(x.split()[0][4:] for x in inv_inst) or "none")
 (out / "inv.v").write_text("\n".join(inv_v))
 gold_v = (args.stock / "design.v").read_text()
+if args.page_hold:
+    # the clock enable all 16 page_d / page_q flip-flops share, and the
+    # registers the fix reads: the loader's busy flag and the sequencer's done
+    reg = lambda n: "n_{0[0]}_{0[1][2]}Q".format(stock_cell[f"u_logic/{n}"].split("."))
+    pages = {stock_cell[f"u_logic/u_psram_ctrl/page_{r}_{k}"].split(".")[0] for r in "dq" for k in range(8)}
+    ces = set()
+    for c in pages:
+        ces.add(re.search(rf"\) i_{c} \(.*?\.CE\((\w+)\)", gold_v)[1])
+    ce, = ces
+    busy = re.search(r"^psram_ctrl u_psram_ctrl .*?\.load_busy_2x\((\w+)\)", top_src, re.M)[1]
+    n = 0
+    for c in pages:
+        gold_v, k = re.subn(rf"(\) i_{c} \(.*?\.CE\(){ce}\)", r"\1page_hold_ce)", gold_v)
+        n += k
+    assert n == len(pages) and busy in stock_wires
+    gold_v = gold_v.replace(f"wire {ce};", f"wire {ce};\nwire page_hold_ce;", 1)
+    e = gold_v.index("\nendmodule", gold_v.index("module fpga_top"))
+    gold_v = gold_v[:e] + f"\nassign page_hold_ce = {ce} & (!{busy} | {reg('u_sd_mem_path/done')});" + gold_v[e:]
+    print(f"page hold: {n} slices' clock enable {ce} gated by {busy} and {reg('u_sd_mem_path/done')} in the stock netlist")
 i = gold_v.index("\nendmodule", gold_v.index("module fpga_top"))
 (out / "gold.v").write_text(gold_v[:i] + "\n" + "\n".join(inv_inst) + gold_v[i:])
 

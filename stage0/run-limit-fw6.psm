@@ -3,6 +3,8 @@
 ; Apache License 2.0, at your choice (LICENSE, LICENSE-APACHE-2.0, and the
 ; License section of the README).
 ; Bank 1 (FW6, D0X19Y1) patch: a ROM load's runs are 32 sectors at most.
+; Only for patching EZ Flash's bitstream in place (build-stage1-updater.sh).
+; The FW6 mod, built from the Verilog, has the fault fixed in the logic.
 ; stage0/docs/fw6.md ("The ROM load") has the why; addresses are from
 ; stage0/fw6/picoblaze/bank1.psm. Goes on top of sd-recover-fw5-0918.psm,
 ; which ends at $3E5.

@@ -11,6 +11,11 @@
 // Proven in the whole-design proof (stage0/tools/fw6-prove.sh); the
 // block the description below names is FW5's.
 //
+// With PAGE_HOLD defined (mkise.py --page-hold, the FW6 mod's build) the
+// module has our fix for the ROM load fault (stage0/docs/fw6.md, "The ROM
+// load"): while a load runs, the page register waits for the byte
+// sequencer (sd_done). Without it the module is stock's.
+//
 // FW5-0918's pSRAM controller: the FW4 module (stage0/fw4/rtl/psram_ctrl.v,
 // which says what each part does) with these differences, read from the
 // design and proven:
@@ -49,6 +54,9 @@ module psram_ctrl (
     input rtc_sel0,                 // bit 0 of the MBC3 clock register number (gb_regs' rtc_sel)
     input [7:0] bank_4000,          // the $4000 register (kernel mode)
     input byte_we_n,                // the SD byte sequencer (sd_mem_path)
+`ifdef PAGE_HOLD
+    input sd_done,                  // the sequencer is idle: the word's four bytes are written
+`endif
     input [3:2] cnt,
     input flash_op,                 // $7FD2 bit 0
     input mbc1_mode,                // the MBC1 mode bit, $6000-$7FFF (gb_regs)
@@ -204,7 +212,15 @@ module psram_ctrl (
     // the page is $08
     wire gb_page8 = n_save & !kernel_b3_lo & mem_ce9_n;
     wire [7:0] page_d_next = ld ? sd_page : gb_page8 ? 8'h08 : gb_page;
+`ifdef PAGE_HOLD
+    // The filler steps its address three cycles into a word's write, and
+    // the word's address bits 14:2 are latched for the write where the page
+    // is not. Holding the page until the write is over keeps all of the
+    // word on its page; the next word is a block's CRC and gap away.
+    wire page_ce = ld ? sd_done : kernel_b3_lo | !n_save | !mem_ce9_n | u4_win;
+`else
     wire page_ce = kernel_b3_lo | !n_save | ld | !mem_ce9_n | u4_win;
+`endif
 
     reg [7:0] page_d, page_q, page_n, page_s;
     initial page_s = 8'hff;

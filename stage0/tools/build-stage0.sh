@@ -5,7 +5,8 @@
 #   BUILD_HOST=<host> stage0/tools/build-stage0.sh fw4|fw5-0918|fw6 [LABEL OUT.gb]
 #
 # STAGE1=ours (default) or stock picks stage1 as build-stage1-updater.sh
-# does; PATCHES=0 leaves the PicoBlaze programs stock. Steps:
+# does; PATCHES=0 leaves the PicoBlaze programs stock, and FW6's logic:
+# with patches it has our fix for the ROM load (mkise.py --page-hold). Steps:
 #   1. stage1 built and split into block RAM blobs; the PicoBlaze's two
 #      programs assembled from their listings (stage0/<fw>/picoblaze), with
 #      our patches unless PATCHES=0
@@ -27,7 +28,7 @@ set -e
 fw=${1:?usage: build-stage0.sh fw4|fw5-0918|fw6 [LABEL OUT.gb]}; label=$2; out=$3
 host=${BUILD_HOST:?set BUILD_HOST to the build host}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-stage1=${STAGE1:-ours}; patches=${PATCHES:-1}; prove=${PROVE:-1}
+stage1=${STAGE1:-ours}; patches=${PATCHES:-1}; prove=${PROVE:-1}; hold=
 case $fw in
 fw4)      stock_updater=$repo/tools/ezflashjr/official/2020-03-10_FW4_K1.04e/Update_FW4.gb; exp=fw4
           layout=; decomp=fw4; blocks=; bank2_psm=fw4/picoblaze/X3Y25.psm; bank2_def=
@@ -47,7 +48,8 @@ fw6)      stock_updater=; exp=fw6-1130
           bank1=D0X19Y1; bank1_psm=fw6/picoblaze/bank1.psm
           bank1_patch=$repo/stage0/sd-recover-fw5-0918.psm
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
-          bank1_patch2=$repo/stage0/run-limit-fw6.psm; bank1_allow2="--allow 217" ;;
+          # our fix for FW6's ROM load fault, in the logic (stage0/docs/fw6.md)
+          [ "$patches" = 0 ] || hold=--page-hold ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
 esac
 db=${S3DB:-$repo/fpga/db/spartan3.zstd}
@@ -83,15 +85,12 @@ if [ "$patches" != 0 ]; then
     if [ -n "$bank1_patch" ]; then
         "$repo/stage0/tools/picoblaze-patch.py" "$w/pb/$bank1.BEL.BRAM" \
             "$bank1_patch" "$w/blobs" --tile $bank1 $bank1_allow > /dev/null
-        # a second patch goes into the blobs the first one wrote
-        [ -z "${bank1_patch2:-}" ] || "$repo/stage0/tools/picoblaze-patch.py" "$w/blobs/$bank1" \
-            "$bank1_patch2" "$w/blobs" --tile $bank1 $bank1_allow2 > /dev/null
         patched="$bank2 $bank1"
     fi
 fi
 
 # 2-3. the ISE build
-python3 "$repo/stage0/tools/mkise.py" "$w/proj" --fw $fw --bram "$w/blobs" --bram "$w/pb" --place
+python3 "$repo/stage0/tools/mkise.py" "$w/proj" --fw $fw --bram "$w/blobs" --bram "$w/pb" --place ${hold:-}
 "$repo/stage0/tools/build-ise.sh" "$w/proj" > "$w/build.txt" 2>&1 || { cat "$w/build.txt" >&2; exit 1; }
 grep "Timing errors" "$w/build.txt"
 grep -q "Timing errors: 0 " "$w/build.txt" || { echo "timing not met: $w/proj/top.twr" >&2; exit 1; }
@@ -119,7 +118,7 @@ if [ ! -f "$exp/design.v" ]; then
     "$repo/stage0/tools/export-netlist.sh" "$exp/slotB.bin" "$exp" > /dev/null
 fi
 "$repo/stage0/tools/export-netlist.sh" "$w/proj/top.raw" "$w/export" > "$w/export.txt"
-python3 "$repo/stage0/tools/prove-ise.py" "$exp" "$w/export" "$w/proj" --swap64 $blocks > "$w/prove.txt" 2>&1 \
+python3 "$repo/stage0/tools/prove-ise.py" "$exp" "$w/export" "$w/proj" --swap64 $blocks ${hold:-} > "$w/prove.txt" 2>&1 \
     || { grep -v "^Warning" "$w/prove.txt" >&2; exit 1; }
 grep -v "^Warning" "$w/prove.txt"
 fi

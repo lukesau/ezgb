@@ -304,7 +304,7 @@ not let it do.
     ([stage1/docs/design.md](stage1/docs/design.md))
   - the three PicoBlaze patches: `stage0/sd-recover-fw5-0918.psm` (SD error
     recovery), `stage0/flash-read.psm` (reading the flash and the Device
-    DNA) and `stage0/run-limit-fw6.psm` (the FW6 ROM load fix)
+    DNA) and `stage0/run-limit-fw6.psm` (the FW6 ROM load workaround)
 
   Not part of it: `stage1/font/font8.txt`, which is GBDK's 8px font and
   keeps GBDK's license; and the icon and the EZ-FLASH name the splash

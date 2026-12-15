@@ -220,29 +220,60 @@ and 1.1 updaters have none and load whole.
 The build of 2026-11-24 wrote on CLKFX, as FW5 does: the fault came with
 the build of 2026-11-27.
 
-**The way around it.** A run of 32 sectors never reaches the end of a
-page. The 1.06 mod kernel (`Check_game_save_FAT`,
-`kernel/mod-1.06/source/Bank_fun.c`) and our stage1 (`fat_load_command`,
-`stage1/src/fat.c`) give the cluster size or 32, whichever is less, so a game
-started from that kernel loads whole on FW6 as EZ Flash released it. The
-kernel itself is loaded by stage1, so with a stage1 older than this the
-kernel file still loses those bytes. The English mod kernel has nothing
-there; the Chinese one has two bytes in each of banks 25 and 29, and the
-mod 7.1 and 7.2 kernels have two in bank 5.
+**The fix.** The page has to stay until the word is written. The word and its
+address bits 14:2 are latched when the write starts (`adr_q`, `dat_q` in
+[sd_mem_path.v](../fw5-0918/sd_mem_path.v)); bits 22:15 go to the page register
+as they are, and the filler steps the address three CLK2X cycles later, with
+thirteen still to go. The sequencer has a flag for the end of the write,
+`done`, and the page register's 16 flip-flops share one clock enable. In the
+FW6 mod that enable waits for the flag while a load runs
+([psram_ctrl.v](../fw6/psram_ctrl.v), `PAGE_HOLD`):
 
-**In the firmware.** [run-limit-fw6.psm](../run-limit-fw6.psm) patches the
-PicoBlaze's load routine (`cmd_load_rom`) to run 32 sectors at most whatever
-the load command says: ten words, nine of them in free space after the SD
-recovery patch. It covers every load, the kernel's and a stock kernel's
-included. Both FW6 builds put it in, from FW6 mod 1.1 on. Confirmed on a
-cart (2026-12-15) with the build from the Verilog, the 1.06 mod 1.1 kernel,
-which has no limit, and a card of 32 KB clusters: two test ROMs that check
-every byte of themselves loaded whole. Simulated from the built slot B (2026-12-15), the 192 KB load
-above is complete with 8, 32, 64, 128 and 256 sectors in the command, and
-with 64 after an SD error.
+```verilog
+wire page_ce = ld ? sd_done : kernel_b3_lo | !n_save | !mem_ce9_n | u4_win;
+```
 
-The fault itself is in the FPGA design and would be mended there by holding
-the page until the last byte is written, or by writing on CLKFX again.
+where stock has
+
+```verilog
+wire page_ce = kernel_b3_lo | !n_save | ld | !mem_ce9_n | u4_win;
+```
+
+There is time for it: the next word of a page comes after a block's CRC, the
+gap between blocks and eight clocks of data. Simulated (2026-12-15) on the
+stock netlist with this one gate added, 192 KB loads in runs of 8, 32, 64
+and 128 sectors are complete. With the gap between blocks down to 2 clocks,
+in runs of 128 sectors, which change page in the middle of a run:
+
+| | Stock | With the hold |
+|---|---|---|
+| The page switches after the last byte's write | 16 to 24 ns, inside a word | 156 ns at least |
+| The next byte's write after the switch | 16 to 24 ns | 656 ns at least |
+| Bytes lost of 192 KB | 12 | 0 |
+
+These are from the design with no delays. The finished FW6 mod 1.1 bitstream,
+simulated the same way, gives the same margins and loses nothing, also after
+an SD error. It has not run on a cart yet.
+`stage0/tools/build-stage0.sh fw6` builds it, and proves the result equal to stock's netlist with that one
+enable gated and nothing else changed (`--page-hold` in `mkise.py` and
+`prove-ise.py`).
+
+**The ways around it.** A run of 32 sectors never reaches the end of a page.
+
+- The 1.06 mod kernel from 1.2 on (`Check_game_save_FAT`,
+  `kernel/mod-1.06/source/Bank_fun.c`) asks for the cluster size or 32,
+  whichever is less, so a game started from it loads whole on FW6 as EZ Flash
+  released it. The kernel itself is loaded by stage1, and on a firmware with
+  the fault the kernel file still loses those bytes. The English mod kernel
+  has nothing there; the Chinese one has two bytes in each of banks 25 and
+  29, and the mod 7.1 and 7.2 kernels have two in bank 5.
+- [run-limit-fw6.psm](../run-limit-fw6.psm) puts the same limit in the
+  PicoBlaze's load routine (`cmd_load_rom`), for every load. It is for
+  `build-stage1-updater.sh fw6`, which patches EZ Flash's bitstream and can't
+  change its logic. A build with it, two test ROMs that check every byte of
+  themselves and the 1.06 mod 1.1 kernel, which has no limit, loaded whole
+  from a card of 32 KB clusters on a cart (2026-12-15). The FW6 mod release
+  does not have it.
 
 ## The SD controller
 

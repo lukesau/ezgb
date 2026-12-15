@@ -13,6 +13,9 @@ stage0/ise/s3prims_ise.v.
 
 OUTDIR/top.ucf places every pad and block RAM where the bitstream has
 them, with stage0/ise/<fw>.ucf (IO standards, pull-ups, timing) appended.
+--page-hold builds FW6 with our fix for its ROM load fault: psram_ctrl.v's
+PAGE_HOLD branch, with the byte sequencer's done flag wired to it.
+
 Block RAM contents are INIT_xx / INITP_xx constraints from the blobs:
 <tile>.DATA.bin and <tile>.DATAP.bin (stage1-to-bram.py,
 picoblaze-patch.py) or <tile>.BEL.BRAM.DATA.bin (s3decode --blob-dir). The
@@ -46,7 +49,10 @@ ap.add_argument("--place", action="store_true", help="place the flip-flops and L
 ap.add_argument("--derive-place", type=pathlib.Path, metavar="DESIGN.v",
                 help="write stage0/ise/<fw>.place from the stock export and the block files, and place by it")
 ap.add_argument("--blocks", type=pathlib.Path, help="the block files, for --derive-place (default the firmware's)")
+ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
 args = ap.parse_args()
+if args.page_hold and args.fw != "fw6":
+    ap.error("--page-hold is for FW6")
 
 FW = {"fw4": ("stage0/fw4/rtl/fw4_top.v", ["stage0/fw4/rtl"], "stage0/fw4/blocks"),
       "fw5-0918": ("stage0/fw5-0918/fw5_top.v", ["stage0/fw5-0918", "stage0/fw4/rtl"], "fpga/fw5-nx/edge/blk"),
@@ -107,6 +113,13 @@ for i, l in enumerate(lines):
         if l.startswith("s3_bram "):
             brams.append(re.search(r"\) i_(D0X\d+Y\d+)_bram \(", l)[1])
     kept.append(l)
+if args.page_hold:
+    for mod, port in (("sd_mem_path", "done"), ("psram_ctrl", "sd_done")):
+        i, = [i for i, l in enumerate(kept) if l.startswith(f"{mod} u_{mod} (")]
+        assert f".{port}(" not in kept[i], port
+        kept[i] = kept[i].replace(f"u_{mod} (", f"u_{mod} (.{port}(page_hold_done), ", 1)
+    i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
+    kept.insert(i, "wire page_hold_done;")
 (args.out / "top.v").write_text("\n".join(kept))
 
 # block RAM sites: two columns, X3 and X19, eight RAMs each, one per 4 rows
@@ -251,6 +264,9 @@ srcs = []
 for n in block_names:
     shutil.copy(module_file(n), args.out / f"{n}.v")
     srcs.append(f"{n}.v")
+if args.page_hold:
+    f = args.out / "psram_ctrl.v"
+    f.write_text("`define PAGE_HOLD\n" + f.read_text())
 shutil.copy(repo / "stage0" / "ise" / "s3prims_ise.v", args.out / "s3prims_ise.v")
 (args.out / "top.prj").write_text("".join(f"verilog work {n}\n" for n in srcs + ["s3prims_ise.v", "top.v"]))
 (args.out / "top.name").write_text(top_name + "\n")      # the top module, for build-ise.sh

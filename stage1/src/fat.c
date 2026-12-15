@@ -442,10 +442,7 @@ uint8_t fat_load_command(uint32_t *cmd)
     cmd[i] = 0xFFFFFFFF;
     cmd[0x7C] = file_size;
     cmd[0x7D] = 1;
-    /* sectors the loader copies at a time: the cluster size, but at most 32.
-       With 64 FW6 loses the last two bytes of every other 32 KB
-       (stage0/docs/fw6.md "The ROM load") */
-    cmd[0x7E] = csize_shift > 5 ? 32 : 1 << csize_shift;
+    cmd[0x7E] = 1 << csize_shift;
     return FAT_OK;
 }
 

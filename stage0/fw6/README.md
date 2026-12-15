@@ -82,8 +82,9 @@ build runs on a cart (2026-11-30); its recovery path only runs when a
 read fails, and has not been seen to run on FW6.
 
 `make stage0-fw6 BUILD_HOST=<build host>` builds slot B from this
-directory's Verilog with ISE instead, proves it equivalent to the
-bitstream as received and wraps it in the updater built from source
+directory's Verilog with ISE instead, with the fix for the ROM load fault
+([fw6.md](../docs/fw6.md#the-rom-load)), proves it equivalent to the
+bitstream as received plus that fix and wraps it in the updater built from source
 ([stage0/ise](../ise/README.md)). That is the FW6 mod, versioned in
 `stage1/VERSION.fw6`, and the build that ran on the cart.
 

@@ -224,7 +224,7 @@ Two patches to these programs ship in the updaters this project builds:
 |---|---|---|
 | [flash-read.psm](../flash-read.psm) | the second | adds a read mode to the flash-update command ([flash-dump.md](flash-dump.md)) |
 | [sd-recover-fw5-0918.psm](../sd-recover-fw5-0918.psm) | the first, FW5-0918 | times out and retries SD errors ([sd-recovery.md](sd-recovery.md)) |
-| [run-limit-fw6.psm](../run-limit-fw6.psm) | the first, FW6 | loads a ROM in runs of 32 sectors at most ([fw6.md](fw6.md#the-rom-load)) |
+| [run-limit-fw6.psm](../run-limit-fw6.psm) | the first, FW6, patched in place only | loads a ROM in runs of 32 sectors at most ([fw6.md](fw6.md#the-rom-load)) |
 
 `stage0/tools/picoblaze-patch.py` assembles a `.psm` patch over a decoded
 block RAM and prints the `s3patch` arguments that write it into a
