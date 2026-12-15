@@ -79,4 +79,10 @@ trouble, and do not switch off until it says it is done.
 
 To go back, run EZ Flash's updater for the firmware you had.
 
+On FW6, with a card that has 32 KB clusters, start updaters from this
+kernel. FW6 loses a few bytes of a ROM loaded from such a card, and a kernel
+without the fix (EZ Flash's, or this one before 1.2) loads an updater that
+way too. EZ Flash's FW5 updaters and the FW6 one of 2026-11-27 are damaged by
+it. The FW6 mod 1.0 updater is not: it has nothing at those places.
+
 @FIRMWARE@
