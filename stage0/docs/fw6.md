@@ -204,8 +204,16 @@ This fits the games reported in
 (Game Boy Color) and Tiny Toon Adventures: Babs' Big Break keep each bank's
 number in its last byte, and the last byte of bank 1 of the Wario
 Land DX hack is the `RET` that ends a routine. Ninja Gaiden Shadow DX has
-data in the lost bytes, but what reads it has not been looked at. It has
-not been confirmed on a cart.
+data in the lost bytes, but what reads it has not been looked at.
+
+Confirmed on a cart (2026-12-15), with one card of 32 KB clusters. On FW5
+mod 2.1 the games ran with the 1.06 mod 1.1 kernel. On FW6 mod 1.0 with the
+same kernel Space Invaders gave a white screen and Wario Land DX crashed,
+and with the kernel that has the limit below they worked.
+
+A firmware updater is loaded the same way. Started on FW6 from a card with
+32 KB clusters by a kernel without the limit, it can lose bytes of the
+image it is about to write.
 
 The build of 2026-11-24 wrote on CLKFX, as FW5 does: the fault came with
 the build of 2026-11-27.
