@@ -1,0 +1,37 @@
+; SPDX-License-Identifier: AGPL-3.0-only OR Apache-2.0
+; Copyright (C) Luke Esau. Dual licensed: the repository's AGPLv3 or the
+; Apache License 2.0, at your choice (LICENSE, LICENSE-APACHE-2.0, and the
+; License section of the README).
+; Bank 1 (FW6, D0X19Y1) patch: a ROM load's runs are 32 sectors at most.
+; stage0/docs/fw6.md ("The ROM load") has the why; addresses are from
+; stage0/fw6/picoblaze/bank1.psm. Goes on top of sd-recover-fw5-0918.psm,
+; which ends at $3E5.
+;
+; Every run counts from DMA address 0 with its destination ORed on. At the
+; end of a run of 64 sectors (a card with 32 KB clusters) the address steps
+; to $8000 and changes the memory page before FW6 has written the last two
+; bytes; a run of 32 never gets there. cmd_load_rom takes the run length
+; from the load command once, for the read and for the step to the next
+; run, so limiting it there covers every load, whoever wrote the command.
+
+CONSTANT TBL_READ, 262
+
+; cmd_load_rom: s5 = $7E, the run length
+ADDRESS 217
+    CALL run_len              ; was CALL tbl_read
+
+ADDRESS 3E6
+; s1:s0 = the run length in sectors, 32 if it is longer. The test is a SUB
+; because FW6 gets the carry wrong after a COMPARE when bit 7 of the first
+; operand is set (stage0/docs/fw6.md). s2 is free: tbl_read loaded it.
+run_len:
+    CALL TBL_READ
+    COMPARE s1, 00
+    JUMP NZ, rl_limit
+    LOAD s2, s0
+    SUB s2, 21
+    RETURN C
+rl_limit:
+    LOAD s0, 20
+    LOAD s1, 00
+    RETURN

@@ -65,7 +65,7 @@ FW6's stock updater builds from source, byte for byte
 ([stage0/updater](../updater/README.md)). This build came as a bitstream
 with no updater, so the updaters here are that program with this build's
 slot B after it. `stage0/tools/build-stage1-updater.sh fw6` puts our
-stage1 and the two PicoBlaze patches into the bitstream as received
+stage1 and the three PicoBlaze patches into the bitstream as received
 ([setup.md](../docs/setup.md)).
 
 The SD recovery patch was written for FW5-0918 and sets the command

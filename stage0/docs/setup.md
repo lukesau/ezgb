@@ -136,9 +136,10 @@ STAGE1=stock PATCHES=0 BUILD_HOST=local stage0/tools/build-stage1-updater.sh fw6
 The check passes for the build of 2026-11-30, as it did for the release of 2026-11-27. FW6's stock stage1 is
 FW5-0918's, stored as bytes (`stage1-to-bram.py --layout fw6`),
 its updater program is built from source ([stage0/updater](../updater/README.md)),
-and the two PicoBlaze patches are FW5-0918's: bank 1 as it is, bank 2
+and two of its PicoBlaze patches are FW5-0918's: bank 1 as it is, bank 2
 with the two routines the read patch calls a word lower
-([fw6.md](fw6.md#the-picoblazes-programs)). No FW6 updater built here has
+([fw6.md](fw6.md#the-picoblazes-programs)). The third is the limit on the
+length of a load's runs ([fw6.md](fw6.md#the-rom-load)). No FW6 updater built here has
 been run on a cart.
 
 It expects, on the build host, `~/fpga/cart/fw4-updater.bin` and

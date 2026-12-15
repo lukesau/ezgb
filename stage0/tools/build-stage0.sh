@@ -46,7 +46,8 @@ fw6)      stock_updater=; exp=fw6-1130
           bank2=D0X19Y5; bank2_psm=fw6/picoblaze/bank2.psm; bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
           bank1=D0X19Y1; bank1_psm=fw6/picoblaze/bank1.psm
           bank1_patch=$repo/stage0/sd-recover-fw5-0918.psm
-          bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377" ;;
+          bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
+          bank1_patch2=$repo/stage0/run-limit-fw6.psm; bank1_allow2="--allow 217" ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
 esac
 db=${S3DB:-$repo/fpga/db/spartan3.zstd}
@@ -82,6 +83,9 @@ if [ "$patches" != 0 ]; then
     if [ -n "$bank1_patch" ]; then
         "$repo/stage0/tools/picoblaze-patch.py" "$w/pb/$bank1.BEL.BRAM" \
             "$bank1_patch" "$w/blobs" --tile $bank1 $bank1_allow > /dev/null
+        # a second patch goes into the blobs the first one wrote
+        [ -z "${bank1_patch2:-}" ] || "$repo/stage0/tools/picoblaze-patch.py" "$w/blobs/$bank1" \
+            "$bank1_patch2" "$w/blobs" --tile $bank1 $bank1_allow2 > /dev/null
         patched="$bank2 $bank1"
     fi
 fi

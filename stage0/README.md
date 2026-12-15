@@ -27,7 +27,7 @@ Slots A and B are both stage0: two configurations of the same chip.
 | `fw5-0918/` | the modules and block files where FW5-0918 differs from FW4 |
 | `fw6/` | the modules where FW6 differs from FW5-0918, its stitched top and the names its whole-design proof matches by ([README](fw6/README.md)) |
 | `updater/` | the firmware updater's program in C, FW4's and FW5-0918's, identical to stock ([README](updater/README.md)) |
-| `flash-read.psm`, `sd-recover-fw5-0918.psm` | our patches to the PicoBlaze's programs |
+| `flash-read.psm`, `sd-recover-fw5-0918.psm`, `run-limit-fw6.psm` | our patches to the PicoBlaze's programs |
 | `sim/` | the whole design as simulatable Verilog, with models of the flash, the SD card and the Game Boy bus |
 | `netlist/` | scripts from the analysis of the netlist |
 | `lib/` | Verilog for the FPGA's primitives |
@@ -49,7 +49,7 @@ exported from them, live in the ignored `fpga/` folder.
 | [firmware-diff.md](docs/firmware-diff.md) | FW4 against FW5-0731 and FW5-0918 |
 | [fw6.md](docs/fw6.md) | FW5-0918 against FW6 |
 | [updater.md](docs/updater.md) | how the stock updater writes the flash |
-| [flash-dump.md](docs/flash-dump.md), [sd-recovery.md](docs/sd-recovery.md) | our two PicoBlaze patches |
+| [flash-dump.md](docs/flash-dump.md), [sd-recovery.md](docs/sd-recovery.md) | two of our PicoBlaze patches |
 | [toolchain.md](docs/toolchain.md) | reference for prjcombine, the `s3*` tools and ISE |
 
 ## Status

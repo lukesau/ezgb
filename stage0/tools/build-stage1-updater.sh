@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build a stage1 updater: our stage1 plus the bank 2 flash read patch
 # (stage0/flash-read.psm) in slot B, and on FW5-0918 and FW6 the bank 1 SD
-# error recovery patch (stage0/sd-recover-fw5-0918.psm), round-trip checked.
+# error recovery patch (stage0/sd-recover-fw5-0918.psm), on FW6 also the run
+# limit patch (stage0/run-limit-fw6.psm), round-trip checked.
 #
 #   BUILD_HOST=<host> stage0/tools/build-stage1-updater.sh fw4|fw5-0918|fw6 LABEL OUT.gb
 #
@@ -25,7 +26,7 @@ set -e
 fw=$1; label=$2; out=$3
 stage1=${STAGE1:-ours}; patches=${PATCHES:-1}
 check=; [ "$stage1" = stock ] && [ "$patches" = 0 ] && check=1
-[ -n "$fw" ] && { [ -n "$check" ] || { [ -n "$label" ] && [ -n "$out" ]; }; } || { sed -n 5p "$0"; exit 2; }
+[ -n "$fw" ] && { [ -n "$check" ] || { [ -n "$label" ] && [ -n "$out" ]; }; } || { sed -n 6p "$0"; exit 2; }
 host=${BUILD_HOST:?set BUILD_HOST to the build host}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 case $fw in
@@ -42,6 +43,7 @@ fw6)      layout="--layout fw6"; bank2=D0X19Y5; bank2_in=fw6-1130/bram/D0X19Y5.B
           bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
           bank1=D0X19Y1; bank1_in=fw6-1130/bram/D0X19Y1.BEL.BRAM; bank1_psm=stage0/sd-recover-fw5-0918.psm
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
+          bank1_psm2=stage0/run-limit-fw6.psm; bank1_allow2="--allow 217"
           base=fw6-1130.bin; stock=; s1fw=fw5 ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
 esac
@@ -69,6 +71,9 @@ fi
 if [ -n "$bank1" ]; then
     "$repo/stage0/tools/picoblaze-patch.py" "$repo/fpga/$bank1_in" "$repo/$bank1_psm" \
         blobs --tile $bank1 $bank1_allow >> sets.txt
+    # a second patch goes into the blobs the first one wrote
+    [ -z "${bank1_psm2:-}" ] || "$repo/stage0/tools/picoblaze-patch.py" "blobs/$bank1" "$repo/$bank1_psm2" \
+        blobs --tile $bank1 $bank1_allow2 > /dev/null
 fi
 
 if [ "$host" = local ]; then

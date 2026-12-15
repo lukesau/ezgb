@@ -212,8 +212,10 @@ same kernel Space Invaders gave a white screen and Wario Land DX crashed,
 and with the kernel that has the limit below they worked.
 
 A firmware updater is loaded the same way. Started on FW6 from a card with
-32 KB clusters by a kernel without the limit, it can lose bytes of the
-image it is about to write.
+32 KB clusters by a kernel without the limit, it loses whatever it keeps at
+those positions. EZ Flash's updaters have data there: two bytes of the image
+they write in the FW6 one of 2026-11-27 and in the FW5 ones. The FW6 mod 1.0
+updater has none and loads whole.
 
 The build of 2026-11-24 wrote on CLKFX, as FW5 does: the fault came with
 the build of 2026-11-27.
@@ -225,7 +227,20 @@ page. The 1.06 mod kernel (`Check_game_save_FAT`,
 started from that kernel loads whole on FW6 as EZ Flash released it. The
 kernel itself is loaded by stage1, so with a stage1 older than this the
 kernel file still loses those bytes. The English mod kernel has nothing
-there; the Chinese one has two bytes in each of banks 25 and 29.
+there; the Chinese one has two bytes in each of banks 25 and 29, and the
+mod 7.1 and 7.2 kernels have two in bank 5.
+
+**In the firmware.** [run-limit-fw6.psm](../run-limit-fw6.psm) patches the
+PicoBlaze's load routine (`cmd_load_rom`) to run 32 sectors at most whatever
+the load command says: ten words, nine of them in free space after the SD
+recovery patch. It covers every load, the kernel's and a stock kernel's
+included. Both FW6 builds put it in; no release has it yet, and it has not
+run on a cart. Simulated from the built slot B (2026-12-15), the 192 KB load
+above is complete with 8, 32, 64, 128 and 256 sectors in the command, and
+with 64 after an SD error.
+
+The fault itself is in the FPGA design and would be mended there by holding
+the page until the last byte is written, or by writing on CLKFX again.
 
 ## The SD controller
 

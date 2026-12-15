@@ -302,9 +302,9 @@ not let it do.
     of a missing save, the clock restore, the Super Game Boy packets and
     the jump past the boot ROM
     ([stage1/docs/design.md](stage1/docs/design.md))
-  - the two PicoBlaze patches: `stage0/sd-recover-fw5-0918.psm` (SD error
-    recovery) and `stage0/flash-read.psm` (reading the flash and the
-    Device DNA)
+  - the three PicoBlaze patches: `stage0/sd-recover-fw5-0918.psm` (SD error
+    recovery), `stage0/flash-read.psm` (reading the flash and the Device
+    DNA) and `stage0/run-limit-fw6.psm` (the FW6 ROM load fix)
 
   Not part of it: `stage1/font/font8.txt`, which is GBDK's 8px font and
   keeps GBDK's license; and the icon and the EZ-FLASH name the splash
