@@ -19,6 +19,13 @@ readable Verilog. Each booted, listed the card, started games and kept
 the clock. That is one cart and one afternoon, not a test of what the
 sections below say.
 
+> **Correction (2026-12-15).** Until this date the page listed the
+> loader's slower write clock among the differences and gave it no effect,
+> and the table below called the loader "the same". It is not: on a card
+> with clusters of 32 KB or more FW6 loses two bytes of every other 32 KB
+> of a ROM ([The ROM load](#the-rom-load)). The FW6 mod 1.0 release was
+> built from this design and has the fault too.
+
 > **Correction (2026-11-30).** From 2026-11-27 this page and `stage0/fw6`
 > described the release of that day. The build of 2026-11-30 differs from
 > it where [The build of 2026-11-27](#the-build-of-2026-11-27) says. What
@@ -58,7 +65,8 @@ sections below say.
 | The `$6000` latch | copies the clock for the game to read | the same; until a game's first latch it reads the clock live |
 | The kernel reading that clock | not possible | `$A018-$A01C` read it, live |
 | Stage1 | bit planes in eight block RAMs and a ninth of bytes | the same bytes, in nine block RAMs of 2 KB; past `$47FF` it reads `$FF` |
-| SD controller, loader, flash, license check | | the same but for the widths under [The SD controller](#the-sd-controller); the first program differs in two words |
+| A ROM load in runs of 64 sectors or more | complete | [two bytes lost](#the-rom-load) in every other 32 KB |
+| SD controller, flash, license check | | the same but for the widths under [The SD controller](#the-sd-controller); the first program differs in two words |
 | Timeouts and CRC handling of the SD controller | timeouts 0, a data CRC error never completes | the same: [sd-recovery.md](sd-recovery.md) applies to FW6 as it does to FW5 |
 | The PicoBlaze's timer (ports `A0`, `A1`) | paces the debug bytes | gone: `A0` reads 0 |
 
@@ -151,6 +159,65 @@ Read from the clock buffers in the bitstream:
 game with a clock. FW6 has no register behind it
 ([gb_regs.v](../fw6/gb_regs.v)): the write does nothing, and the
 PicoBlaze runs in every game.
+
+## The ROM load
+
+The loader copies a ROM in runs, each a fresh read into DMA address 0 with
+the destination ORed on top. The length of a run comes from the load
+command (`+$1F8`, in sectors), and stage1 and the kernels as EZ Flash wrote
+them give the card's cluster size. With clusters of 32 KB, what cards of 4
+to 32 GB are normally formatted with, a run is 64 sectors.
+
+Two things happen after the last word of a run is taken from the FIFO:
+
+- the sequencer writes its four bytes, 16 cycles of the loader's write
+  clock;
+- the filler's address steps to the next word, `$8000`, three CLK2X cycles
+  after the write starts. Its bits 22:15 are the memory page, which is not
+  latched with the word: the page controller sees it change, and shifts
+  the new page into the 74HC595 in about 15 CLKFX cycles.
+
+In FW5 both run on CLKFX (81.8 MHz) and the last byte is written about
+210 ns after the start, the page changing at about 240. In FW6 the sequencer runs
+on CLK2X (49.09 MHz): the last two bytes are written from about 225 to
+345 ns, after or across the page change. They land 32 KB further on, where the next run
+writes over them, and their own place keeps what the memory held. A run
+into an odd 32 KB has the page bit set by its destination already, so
+nothing changes there and nothing is lost.
+
+So bytes `$7FFE` and `$7FFF` of banks 1, 5, 9, 13 and so on are never
+written. The times are worked out from the design with no delays; the
+third byte of the word is close to the edge, so a cart may lose one byte
+where another loses two.
+
+Simulated from the two stock bitstreams (2026-12-15,
+`stage0/sim/gb_sdload.vh`), loading 192 KB:
+
+| Run | FW5-0918 | FW6 |
+|---|---|---|
+| 8 sectors (4 KB clusters) | complete | complete |
+| 32 sectors | complete | complete |
+| 64 sectors (32 KB clusters) | complete | 6 bytes lost: `$7FFE` and `$7FFF` of banks 1, 5 and 9 |
+
+This fits the games reported in
+[issue 18](https://github.com/lukesau/ezgb/issues/18). Space Invaders
+(Game Boy Color) and Tiny Toon Adventures: Babs' Big Break keep each bank's
+number in its last byte, and the last byte of bank 1 of the Wario
+Land DX hack is the `RET` that ends a routine. Ninja Gaiden Shadow DX has
+data in the lost bytes, but what reads it has not been looked at. It has
+not been confirmed on a cart.
+
+The build of 2026-11-24 wrote on CLKFX, as FW5 does: the fault came with
+the build of 2026-11-27.
+
+**The way around it.** A run of 32 sectors never reaches the end of a
+page. The 1.06 mod kernel (`Check_game_save_FAT`,
+`kernel/mod-1.06/source/Bank_fun.c`) and our stage1 (`fat_load_command`,
+`stage1/src/fat.c`) give the cluster size or 32, whichever is less, so a game
+started from that kernel loads whole on FW6 as EZ Flash released it. The
+kernel itself is loaded by stage1, so with a stage1 older than this the
+kernel file still loses those bytes. The English mod kernel has nothing
+there; the Chinese one has two bytes in each of banks 25 and 29.
 
 ## The SD controller
 

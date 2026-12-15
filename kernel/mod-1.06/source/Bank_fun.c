@@ -1496,7 +1496,14 @@ UINT32 Check_game_save_FAT(TCHAR *pfilename)__banked
 	FAT_table_P = (UINT32*)SD_buffer;
 			FAT_table_P[0x1F0/4] = gamefilesize;//size
 			FAT_table_P[0x1F4/4] = 0x1;  //rom copy to psram
-			FAT_table_P[0x1F8/4] = (&EZcardFs)->csize;//0x40;  //secort of cluster
+			/* Sectors the loader copies at a time. As received this was the
+			   cluster size. With 64 (32 KB clusters) FW6 loses the last two
+			   bytes of the first bank pair and of every other one after it:
+			   the memory page moves on before they are written
+			   (stage0/docs/fw6.md "The ROM load"). 32 never gets to the end
+			   of a page. A run still has to stay inside a cluster, so smaller
+			   clusters keep their size. */
+			FAT_table_P[0x1F8/4] = ((&EZcardFs)->csize > 32U) ? 32U : (&EZcardFs)->csize;
 	return 0;
 
 fat_fail:

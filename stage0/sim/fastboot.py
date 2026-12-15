@@ -8,12 +8,13 @@ patching bank 1's program and symlinking everything else.
 Never use the patched images for anything but simulation.
 --fw picks the build: bank 1 sits on a different BRAM, and the routines at
 different addresses, in each (listings in stage0/<fw>/picoblaze/).
-usage: fastboot.py [--no-license] [--fw fw4|fw5-0731|fw5-0918] SIMDIR OUT"""
+usage: fastboot.py [--no-license] [--fw fw4|fw5-0731|fw5-0918|fw6] SIMDIR OUT"""
 import os, sys
 # build: (bank-1 BRAM, delay_long's LOAD s3,$14, the two license RETURN NZs)
 BUILDS = {'fw4': ('X3Y29', 0x172, 0x1AD, 0x1B0),
           'fw5-0731': ('X19Y25', 0x1C7, 0x1F8, 0x1FB),
-          'fw5-0918': ('X3Y1', 0x1E1, 0x212, 0x215)}
+          'fw5-0918': ('X3Y1', 0x1E1, 0x212, 0x215),
+          'fw6': ('X19Y1', 0x1E1, 0x212, 0x215)}
 argv = sys.argv[1:]
 fw = 'fw4'
 if '--fw' in argv:

@@ -101,7 +101,10 @@ initial begin
     ffd = $fopen("card.img", "rb"); fr = $fseek(ffd, load_lba * 512, 0); fr = $fread(limg, ffd, 0, load_len); $fclose(ffd);
     lbad = 0; lfirst = -1;
     for (li = 0; li < load_len; li = li + 1)
-        if (tb.u9.mem[li] !== limg[li]) begin lbad = lbad + 1; if (lfirst < 0) lfirst = li; end
+        if (tb.u9.mem[li] !== limg[li]) begin
+            lbad = lbad + 1; if (lfirst < 0) lfirst = li;
+            if (lbad <= 16) $display("%t gb: U9 %06x: %h, want %h", $time, li, tb.u9.mem[li], limg[li]);
+        end
     if (lbad) ffail = ffail + 1;
     $display("%t gb: U9 vs card.img: %0d of %0d bytes differ%s; U9 past the file: %h %h", $time, lbad, load_len,
              lbad ? $sformatf(" (first at %0d: %h, want %h)", lfirst, tb.u9.mem[lfirst], limg[lfirst]) : "",
