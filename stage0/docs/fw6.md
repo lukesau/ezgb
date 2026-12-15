@@ -215,7 +215,7 @@ A firmware updater is loaded the same way. Started on FW6 from a card with
 32 KB clusters by a kernel without the limit, it loses whatever it keeps at
 those positions. EZ Flash's updaters have data there: two bytes of the image
 they write in the FW6 one of 2026-11-27 and in the FW5 ones. The FW6 mod 1.0
-updater has none and loads whole.
+and 1.1 updaters have none and load whole.
 
 The build of 2026-11-24 wrote on CLKFX, as FW5 does: the fault came with
 the build of 2026-11-27.
@@ -234,7 +234,7 @@ mod 7.1 and 7.2 kernels have two in bank 5.
 PicoBlaze's load routine (`cmd_load_rom`) to run 32 sectors at most whatever
 the load command says: ten words, nine of them in free space after the SD
 recovery patch. It covers every load, the kernel's and a stock kernel's
-included. Both FW6 builds put it in; no release has it yet. Confirmed on a
+included. Both FW6 builds put it in, from FW6 mod 1.1 on. Confirmed on a
 cart (2026-12-15) with the build from the Verilog, the 1.06 mod 1.1 kernel,
 which has no limit, and a card of 32 KB clusters: two test ROMs that check
 every byte of themselves loaded whole. Simulated from the built slot B (2026-12-15), the 192 KB load
