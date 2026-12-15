@@ -150,6 +150,7 @@ are by construction, since the two builds read different copies.
 > nothing about those. The script keeps them now and stops if any flip-flop
 > is not compared. The FW6 mod 1.1 build passes it whole, and the same
 > build without `--page-hold` fails on the 16 page registers, as it should.
+> The FW4 and FW5-0918 builds of 2026-11-14 were run again and pass whole.
 
 The proof can't see power-up values, so `prove-ise.py` compares them
 directly: every slice flip-flop's INIT and every LUT RAM's contents
