@@ -234,8 +234,10 @@ mod 7.1 and 7.2 kernels have two in bank 5.
 PicoBlaze's load routine (`cmd_load_rom`) to run 32 sectors at most whatever
 the load command says: ten words, nine of them in free space after the SD
 recovery patch. It covers every load, the kernel's and a stock kernel's
-included. Both FW6 builds put it in; no release has it yet, and it has not
-run on a cart. Simulated from the built slot B (2026-12-15), the 192 KB load
+included. Both FW6 builds put it in; no release has it yet. Confirmed on a
+cart (2026-12-15) with the build from the Verilog, the 1.06 mod 1.1 kernel,
+which has no limit, and a card of 32 KB clusters: two test ROMs that check
+every byte of themselves loaded whole. Simulated from the built slot B (2026-12-15), the 192 KB load
 above is complete with 8, 32, 64, 128 and 256 sectors in the command, and
 with 64 after an SD error.
 
