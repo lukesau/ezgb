@@ -225,9 +225,9 @@ static UINT8 entry_class(void)
 	UINT8 is_dir;
 	UINT8 n;
 
-	if(!tags_hide && !lone_scan)
+	if(!files_hide && !lone_scan)
 	{
-		/* CLEAN NAMES off: the card as it is. Nothing is left out but the
+		/* HIDE FILES off: the card as it is. Nothing is left out but the
 		   volume label and the folder's . and .. entries, which are not
 		   files. */
 		if(fileinfo.fattrib & AM_VOL) return 0U;

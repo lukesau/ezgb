@@ -25,6 +25,7 @@ RTC=2026-09-08 10:15:32
 | `THEME` | The theme number, 0 to 7 ([themes.md](themes.md)). Written only when not 0 | the SET tab |
 | `COLORS` | The custom theme's background and text as `RRGGBB,RRGGBB`, with an optional third color for the accent ([themes.md](themes.md#custom-colors)) | by hand, or the color picker |
 | `TAGS` | `0` or missing: the browser cuts file names at their tags. Any other value shows full names ([browser.md](browser.md#clean-names)) | the SET tab |
+| `HIDE` | `0`: the browser leaves nothing out of the list. Missing hides the clutter ([browser.md](browser.md#what-is-hidden)). The 1.06 mod only, after 1.1 | the SET tab |
 | `BOOTROM` | `1`: every launch resets through the boot ROM ([skip-boot-rom.md](skip-boot-rom.md)). Missing means jump when it is safe | the SET tab |
 | `DAILYBACKUP` | `1`: keep a dated copy of a save on the day's first backup ([save-manager.md](save-manager.md#daily-backup)) | the SET tab |
 | `AUTOSAVE` | `0` or `1`: a copy of the SET tab's AUTO SAVE box | the SET tab, every launch |

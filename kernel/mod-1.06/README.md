@@ -97,6 +97,7 @@ under the site.
 | Development only, in a `make mod-1.06 DEBUG=1` build (`release/en/ezgb-debug.dat`, intermediates in `build/debug`, the HELP tab says `MOD 1.1 DEBUG`; `MOD_DEBUG` in C and in `build/debug.inc` for the assembly), the only thing it adds: the loaded game is summed and compared with its header's global checksum before the hand-over, up to 4 MB. A sum that differs gives a black screen until A, then the launch goes on. The screen is off (white) while it sums. `DEBUG=1 ROMCHECK=0` is a debug build without it. About 6 s a megabyte on a DMG by the cycle count; a ROM whose header is wrong fails it | `source/launch.s`, `makefile`, `source/ui_text.h` |
 | With SORT BY PLAYS off a launch counts nothing and writes nothing to `/.ezgbplays`. The file is still read at boot, since it carries the stars and the setting, and written on a star or a change of the setting | `source/plays.c` |
 | The fast-load key on every console: `$7FD3 = 0`, `$7FD4 = $11` before a load, as the 0918 mod writes it, where the source as received writes `$7FD4 = 0` and is fast on a color console only ([firmware-diff.md](../../stage0/docs/firmware-diff.md)). Not timed on a cart | `source/Bank_fun.c`, `source/sdlist.c`, `source/ezgb_hw.h` |
+| A ROM is loaded in runs of at most 32 sectors: FW6 loses two bytes of every other 32 KB when a run is a 32 KB cluster ([fw6.md](../../stage0/docs/fw6.md#the-rom-load)) | `source/Bank_fun.c` |
 | SGB BOOT: the header packets a Super Game Boy needs | `source/sgb.s`, `source/ezcfg.c`, `makefile` |
 | Two more SET pages for the mod's settings | `source/setpage.c`, `source/ezcfg.c`, `source/RTC.c` |
 | Themes: light, dark and four colors | `source/ezcfg.c` |
@@ -199,7 +200,8 @@ every listing.
 file's name is drawn up to its first ` (` or ` [`, or else its last `.`:
 `Tetris (World) (Rev 1).gb` and `Tetris.gb` both show as `Tetris`. Only
 the drawing is shorter: sorting, launching and the save's name use the
-whole name. `TAGS=1` in `/EZGB.CFG` shows full names. Both lists and their
+whole name. `TAGS=1` in `/EZGB.CFG` shows full names. What the list leaves
+out is a separate setting, `HIDE FILES`. Both lists and their
 name scroll use it (`name_shown` in `source/browser.c`).
 
 The keys take the last bank of the list area, so a folder holds 416 entries
@@ -363,7 +365,8 @@ cursor and writes `/EZGB.CFG`.
 | `SGB BOOT:` | sets or clears the record in save RAM, for the boots after this one. `SGB=` in the file is updated only when the file already has it |
 | `THEME:` | the next theme |
 | `FONT:` | `8PX`, `12PX`, `SLIM` or `EZ-FLASH` (`UI=EZF` in the file; the row read `EZF` until 2026-11-25) |
-| `CLEAN NAMES:` | unticked writes `TAGS=1`, and the list is the card as it is: full names, and nothing left out but a folder's `.` and `..` and the volume label. Dot files, hidden and system files, `SAVER`, the kernels, the settings file, saves and what `/.ezgbhide` names all show (`entry_class`, `source/browser.c`). The example name the row had under it is gone (2026-11-27) |
+| `CLEAN NAMES:` | unticked writes `TAGS=1`, and the list shows full names. In mod 1.0 and 1.1 it also turned off what `HIDE FILES` does |
+| `HIDE FILES:` | unticked writes `HIDE=0`, and the list is the card as it is: nothing left out but a folder's `.` and `..` and the volume label. Dot files, hidden and system files, `SAVER`, the kernels, the settings file, saves and what `/.ezgbhide` names all show (`entry_class`, `source/browser.c`). The example name the row had under it is gone (2026-11-27) |
 | `RTC SD BACKUP:` | unticked writes `RTCSD=0` |
 | `SORT BY PLAYS:` | most played files first; kept with the stars, not in `/EZGB.CFG` |
 | `DAILY BACKUP:` | ticked writes `DAILYBACKUP=1` |

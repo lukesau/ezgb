@@ -14,10 +14,11 @@
                                already has the key
      THEME=1                   the colors: 0 light, 1 dark, 2 red, 3 green,
                                4 purple, 5 blue, 6 custom, 7 DV (docs/themes.md)
-     TAGS=1                    the card as it is: full names, and nothing left
-                               out of the list. 0 or no key cuts names at
-                               their tags and hides what browser.c hides
+     TAGS=1                    full names. 0 or no key cuts them at their tags
                                (CLEAN NAMES)
+     HIDE=0                    the card as it is: nothing left out of the
+                               list. No key hides what browser.c hides
+                               (HIDE FILES)
      DAILYBACKUP=1             keep a dated copy of a save on the day's first
                                backup (savemgr.c)
      COLORS=1E2A44,F2D7A0      the custom theme (6): background, text and,
@@ -75,6 +76,7 @@ UINT8 cfg_bootrom;			/* BOOTROM=1 */
 UINT8 cfg_theme;				/* THEME=, as the file has it */
 UINT8 cfg_ui;				/* UI=: 0 is 8 or no key, 1 is 12, 2 is SLIM, 3 is EZF */
 UINT8 tags_hide;			/* CLEAN NAMES: 0 with TAGS= set to anything but 0 */
+UINT8 files_hide;			/* HIDE FILES: 0 with HIDE=0 */
 UINT8 cfg_daily;			/* DAILYBACKUP=1 (savemgr.c) */
 UINT8 sgb_auto;				/* our stage1 handles the SGB: SGB BOOT shows AUTO */
 UINT8 pick_rom;				/* the list is up for GAME: to take a game from (sdlist.c) */
@@ -266,6 +268,7 @@ static UINT8 line_key(const UINT8 *p, UINT8 *skip)
 	if((*skip = key_is(p, "TAGS")) != 0U) return 9U;
 	if((*skip = key_is(p, "DAILYBACKUP")) != 0U) return 10U;
 	if((*skip = key_is(p, "COLORS")) != 0U) return 12U;
+	if((*skip = key_is(p, "HIDE")) != 0U) return 13U;
 	return 0U;
 }
 
@@ -446,6 +449,7 @@ static UINT16 file_read(UINT8 keep)
 			else if(k == 9U) tags_hide = (c == '0') ? 1U : 0U;
 			else if(k == 10U) cfg_daily = (c == '1') ? 1U : 0U;
 			else if(k == 12U) parse_colors(SD_buffer + rd + skip, SD_buffer + eol);
+			else if(k == 13U) files_hide = (c == '0') ? 0U : 1U;
 			else
 			{
 				/* FLAUNCH= */
@@ -506,7 +510,7 @@ static void file_write(void)
 	cfg_pending = 0U;		/* the file is about to have everything */
 
 	at = file_read(1U);
-	for(k = 1U; k <= 12U; k++)
+	for(k = 1U; k <= 13U; k++)
 	{
 		p = line;
 		if(k == 1U)
@@ -584,6 +588,12 @@ static void file_write(void)
 			p += 13;
 		}
 		else if(k == 11U) continue;		/* was LASTROM= */
+		else if(k == 13U)
+		{
+			if(files_hide) continue;
+			memcpy(p, "HIDE=0", 6U);
+			p += 6;
+		}
 		else
 		{
 			/* each 5-bit channel widened to 8: RRGGBB,RRGGBB,RRGGBB */
@@ -1100,6 +1110,7 @@ void console_init(void) __banked
 	ui_font = 0U;
 	ui_font_cfg = 0U;
 	tags_hide = 1U;
+	files_hide = 1U;
 	cfg_daily = 0U;
 	list_rows = 16U;
 	sgb_step = 0U;
@@ -1179,6 +1190,7 @@ void cfg_boot(void) __banked
 	cfg_theme = 0U;
 	cfg_ui = 0U;
 	tags_hide = 1U;
+	files_hide = 1U;
 	cfg_daily = 0U;
 	custom_ok = 0U;
 	custom_acc = 0U;

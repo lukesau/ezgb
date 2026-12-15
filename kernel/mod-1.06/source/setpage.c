@@ -6,7 +6,8 @@
 
      page 1   TIME / SET, the date and time, AUTO SAVE     (Set_window, RTC.c)
               RTC SD BACKUP, FAST LAUNCH, GAME             (here)
-     page 2   CLEAN NAMES, SORT BY PLAYS, SGB BOOT, SKIP BOOT ROM, DAILY BACKUP
+     page 2   CLEAN NAMES, HIDE FILES, SORT BY PLAYS, SGB BOOT, SKIP BOOT ROM,
+              DAILY BACKUP
      page 3   THEME, FONT, and the color picker's BG, TEXT, ACCENT
 
    The cursor runs down through all of them: DOWN from a page's last row is
@@ -42,22 +43,23 @@
 #define ROW_FAST	1U
 #define ROW_GAME	2U
 #define ROW_TAGS	3U	/* page 2 */
-#define ROW_PLAYS	4U
-#define ROW_SGB		5U
-#define ROW_SKIP	6U
-#define ROW_DAILY	7U
-#define ROW_THEME	8U	/* page 3 */
-#define ROW_FONT	9U
-#define ROW_BG		10U	/* the color picker, where the palettes can be set */
-#define ROW_TEXT	11U
-#define ROW_ACCENT	12U
-#define ROWS		13U
+#define ROW_HIDE	4U
+#define ROW_PLAYS	5U
+#define ROW_SGB		6U
+#define ROW_SKIP	7U
+#define ROW_DAILY	8U
+#define ROW_THEME	9U	/* page 3 */
+#define ROW_FONT	10U
+#define ROW_BG		11U	/* the color picker, where the palettes can be set */
+#define ROW_TEXT	12U
+#define ROW_ACCENT	13U
+#define ROWS		14U
 
 /* how many rows this console has: the picker needs CGB palettes */
 #define ROWS_NOW	(cgb_mode ? ROWS : ROW_BG)
 
-static const UINT8 row_page[ROWS] = {0U, 0U, 0U, 1U, 1U, 1U, 1U, 1U, 2U, 2U, 2U, 2U, 2U};
-static const UINT8 row_at[ROWS] = {9U, 11U, 13U, 3U, 5U, 7U, 9U, 11U, 3U, 5U, 9U, 11U, 13U};	/* the text row; the picker's heading is page 3's row 7 */
+static const UINT8 row_page[ROWS] = {0U, 0U, 0U, 1U, 1U, 1U, 1U, 1U, 1U, 2U, 2U, 2U, 2U, 2U};
+static const UINT8 row_at[ROWS] = {9U, 11U, 13U, 3U, 5U, 7U, 9U, 11U, 13U, 3U, 5U, 9U, 11U, 13U};	/* the text row; the picker's heading is page 3's row 7 */
 
 /* 0 or 1 for a checkbox row */
 static UINT8 row_on(UINT8 row)
@@ -66,6 +68,7 @@ static UINT8 row_on(UINT8 row)
 	if(row == ROW_FAST) return (cfg_flaunch[0] != '#') ? 1U : 0U;	/* no game set is on too: a card with one game starts it */
 	if(row == ROW_SGB) return sgb_record();
 	if(row == ROW_TAGS) return tags_hide;
+	if(row == ROW_HIDE) return files_hide;
 	if(row == ROW_PLAYS) return plays_sort_on();
 	if(row == ROW_DAILY) return cfg_daily;
 	return cfg_rtcsd;
@@ -129,6 +132,7 @@ static void row_act(UINT8 row)
 		what = CFG_FONT;
 	}
 	else if(row == ROW_TAGS) tags_hide ^= 1U;
+	else if(row == ROW_HIDE) files_hide ^= 1U;
 	else if(row == ROW_DAILY) cfg_daily ^= 1U;
 	else if(row == ROW_PLAYS)
 	{
@@ -415,7 +419,7 @@ static void rows_draw(UINT8 page)
 {
 	static const char labels[ROWS][15] = {
 		"RTC SD BACKUP:", "FAST LAUNCH:", "GAME:",
-		"CLEAN NAMES:", "SORT BY PLAYS:", "SGB BOOT:", "SKIP BOOT ROM:", "DAILY BACKUP:",
+		"CLEAN NAMES:", "HIDE FILES:", "SORT BY PLAYS:", "SGB BOOT:", "SKIP BOOT ROM:", "DAILY BACKUP:",
 		"THEME:", "FONT:", "BG:", "TEXT:", "ACCENT:",
 	};
 	UINT8 s[16];

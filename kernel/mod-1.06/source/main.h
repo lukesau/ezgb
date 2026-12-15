@@ -100,6 +100,7 @@ void list_resort(UINT16 *show_offset, UINT8 *file_select) __banked;	/* mod: brow
 UINT8 save_stamp_ok(void) __banked;	/* mod: Bank_fun.c, the boot stamp names a save */
 UINT8 name_shown(const FM_FILE_FS *e) __banked;	/* mod: browser.c, a name's length as the list draws it */
 extern UINT8 tags_hide;		/* mod: CLEAN NAMES, ezcfg.c */
+extern UINT8 files_hide;	/* mod: HIDE FILES, ezcfg.c */
 void Draw_SRAM_Text(UINT8 num_num, UINT8 isFolder, UINT8 x, UINT8 y);
 void wait_select(void);				/* waits for SELECT (not B); see the note in main.c */
 

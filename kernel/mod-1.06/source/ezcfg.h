@@ -13,7 +13,7 @@ void cfg_timeset(const UINT8 *t) __banked;	/* TIME SET confirmed */
 void cfg_autosave_set(UINT8 v) __banked;	/* the AUTO SAVE box changed */
 #define SET_RESUME	2U				/* set_page2's start for the last row of page 1 */
 #define SET_PAGE2	3U				/* and for the first rows of pages 2 and 3 */
-#define SET_PAGE3	8U
+#define SET_PAGE3	9U
 UINT8 set_page2(UINT8 start) __banked;		/* setpage.c: the cursor in the mod's SET rows */
 void set_page1_rows(void) __banked;		/* setpage.c: the mod's rows of page 1 */
 UINT8 cfg_played(UINT8 *dst) __banked;		/* "Played Oct 23 14:05" into dst (20 bytes); 0 with no stored clock */
@@ -46,7 +46,7 @@ extern UINT8 pop_idx;
 #define SEL_INK	WHITE
 #define SEL_PAPER	BLACK
 #endif
-extern UINT8 cfg_rtcsd, cfg_bootrom, cfg_theme, cfg_ui, cfg_sgb, cgb_mode, tags_hide, cfg_daily, sgb_auto, custom_ok, cfg_can_jump;
+extern UINT8 cfg_rtcsd, cfg_bootrom, cfg_theme, cfg_ui, cfg_sgb, cgb_mode, tags_hide, files_hide, cfg_daily, sgb_auto, custom_ok, cfg_can_jump;
 extern char cfg_flaunch[FLAUNCH_MAX + 1U];
 #define THEMES		8U
 #define CFG_BOOTROM	0U
