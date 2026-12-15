@@ -142,6 +142,15 @@ registers that are copies of each other (the same D, enable, clock and
 power-up value, as FW5's two `load_busy_2x`) are assumed equal, which they
 are by construction, since the two builds read different copies.
 
+> **Correction (2026-12-15).** Until this date `prove-ise.py` left part of
+> the design out and did not say so. `yosys` deleted the pins that are only
+> outputs, with the logic that only feeds them, before the comparison: in FW6
+> 117 of 2,310 flip-flops, among them the memory page's shift register and the
+> loader's write address. "Equivalent to stock" from an earlier run says
+> nothing about those. The script keeps them now and stops if any flip-flop
+> is not compared. The FW6 mod 1.1 build passes it whole, and the same
+> build without `--page-hold` fails on the 16 page registers, as it should.
+
 The proof can't see power-up values, so `prove-ise.py` compares them
 directly: every slice flip-flop's INIT and every LUT RAM's contents
 against its stock cell.

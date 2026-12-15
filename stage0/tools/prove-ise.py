@@ -386,6 +386,12 @@ module s3_ioi #(parameter MUX_O = "NONE", MUX_T = "NONE", MUX_FFI = "NONE",
 );
 endmodule
 """
+# an IO tile that only drives its pin has no used output, and opt_clean would
+# delete it with all the logic behind it before expose makes ports of its
+# inputs: keep every primitive that gets cut out
+for c in CUT:
+    lib, k = re.subn(rf"\(\* blackbox \*\)(\s*module {c}\b)", r"(* blackbox, keep *)\1", lib)
+    assert k == 1, c
 (out / "prims.v").write_text(lib)
 
 
@@ -411,6 +417,11 @@ log = out / "prove.log"
 r = subprocess.run(["yosys", "-q", "-l", str(log), "-s", str(out / "prove.ys")])
 if r.returncode:
     sys.exit(f"setup failed: see {log}")
+# every flip-flop must be among the signals compared, or the proof says nothing of it
+compared = set(re.findall(r"Presumably equivalent wires: (n_\w+?)_gold ", log.read_text()))
+skipped = [n for n, c in stock_cell.items() if "n_{0[0]}_{0[1][2]}Q".format(c.split(".")) not in compared]
+if skipped:
+    sys.exit(f"NOT proven: {len(skipped)} flip-flops are not compared: {' '.join(skipped[:20])}")
 left = re.findall(r"^\s+Unproven \$equiv \S+: (\S+) (\S+)$", log.read_text(), re.M)
 total = re.search(r"Found (\d+) \$equiv cells", log.read_text())
 print(f"structural: {int(total[1]) - len(left)} of {total[1]} signals proven, {len(left)} left")
