@@ -147,8 +147,8 @@ The mod for kernels 1.04e and 1.05e and for FW4 and FW5 was a set of IPS
 patches on EZ Flash's files, last released as
 [mod-7.2](https://github.com/lukesau/ezgb/releases/tag/mod-7.2). That
 release stays up for carts on those versions and gets no more updates. The
-patcher page that applied the patches in a browser is retired; the patches
-still apply with `kernel/tools/kernel-patch.py` or any IPS tool
+[patcher page](https://lukesau.github.io/ezgb/patcher/) applies its patches
+in a browser; `kernel/tools/kernel-patch.py` or any IPS tool also works
 ([docs/distribution.md](docs/distribution.md)).
 
 ### Features

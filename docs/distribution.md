@@ -122,10 +122,12 @@ patches are made from.
 
 ## The patcher page
 
-A page at `lukesau.github.io/ezgb/patcher/` applied these patches in the
-browser. It was retired with kernel 1.06 mod 1.0 and now only points at the
-releases. Its source is in the repository's history up to the `mod-7.2`
-tag (`scripts/make-patcher-page.py`, `scripts/patcher/`).
+[lukesau.github.io/ezgb/patcher/](https://lukesau.github.io/ezgb/patcher/)
+applies the mod 7.2 patches in the browser and checks each file before and
+after. It is for that release only: kernels 1.04e and 1.05e, and firmware mod
+2.1 for FW4 and FW5. The page lives on the `gh-pages` branch. What generated
+it is in the repository's history up to the `mod-7.2` tag
+(`scripts/make-patcher-page.py`, `scripts/patcher/`).
 
 ## Wrong patch
 
