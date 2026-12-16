@@ -262,10 +262,14 @@ enable gated and nothing else changed (`--page-hold` in `mkise.py` and
 
 **The ways around it.** A run of 32 sectors never reaches the end of a page.
 
-- The 1.06 mod kernel from 1.2 on (`Check_game_save_FAT`,
+- The 1.06 mod 1.2 kernel (`Check_game_save_FAT`,
   `kernel/mod-1.06/source/Bank_fun.c`) asks for the cluster size or 32,
   whichever is less, so a game started from it loads whole on FW6 as EZ Flash
-  released it. The kernel itself is loaded by stage1, and on a firmware with
+  released it. Later kernels ask for the cluster size again, since the fault
+  is fixed in the firmware: on FW6 they need FW6 mod 1.1, or a card with
+  clusters of 16 KB or less. The limit also has a cost on FW4, whose loader
+  always pauses after a run, about 20 ms: with 32 KB clusters it doubles the
+  pauses. The kernel itself is loaded by stage1, and on a firmware with
   the fault the kernel file still loses those bytes. The English mod kernel
   has nothing there; the Chinese one has two bytes in each of banks 25 and
   29, and the mod 7.1 and 7.2 kernels have two in bank 5.

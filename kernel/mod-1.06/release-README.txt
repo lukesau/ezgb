@@ -80,13 +80,15 @@ trouble, and do not switch off until it says it is done.
 
 To go back, run EZ Flash's updater for the firmware you had.
 
-It is highly recommended to start any updater from this kernel: the HELP
-tab shows MOD 1.2 or later. An updater is loaded like a game, and when the
-card has 32 KB clusters, FW6 loses a few bytes of what it loads (EZ Flash's
-FW6 and FW6 mod 1.0; FW6 mod 1.1 fixes it). This kernel avoids that from 1.2
-on. An older one, or EZ Flash's, does not, and EZ Flash's FW5 updaters and
-the FW6 one of 2026-11-27 are then damaged while loading. The FW6 mod 1.0 and
-1.1 updaters have nothing at those places. FW4 and FW5 load everything, so
-if this kernel does not start on one of them, use the one you have.
+If the cart has FW6, use FW6 mod 1.1 or later with this kernel. EZ Flash's
+FW6 and FW6 mod 1.0 lose a few bytes of every game they load when the card
+has 32 KB clusters, and some games then crash. Kernel 1.06 mod 1.2 worked
+around that; this one does not, because FW6 mod 1.1 fixes it. FW4 and FW5
+load everything.
+
+An updater is loaded like a game. To update from one of those two
+firmwares, start the updater from kernel 1.06 mod 1.2. EZ Flash's FW5
+updaters and the FW6 one of 2026-11-27 are damaged while loading otherwise.
+The FW6 mod 1.0 and 1.1 updaters have nothing at the places that get lost.
 
 @FIRMWARE@
