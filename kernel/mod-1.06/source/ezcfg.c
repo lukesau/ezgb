@@ -78,7 +78,7 @@ UINT8 cfg_ui;				/* UI=: 0 is 8 or no key, 1 is 12, 2 is SLIM, 3 is EZF */
 UINT8 tags_hide;			/* CLEAN NAMES: 0 with TAGS= set to anything but 0 */
 UINT8 files_hide;			/* HIDE FILES: 0 with HIDE=0 */
 UINT8 cfg_daily;			/* DAILYBACKUP=1 (savemgr.c) */
-UINT8 sgb_auto;				/* our stage1 handles the SGB: SGB BOOT shows AUTO */
+UINT8 sgb_auto;				/* our stage1 handles the SGB: the SET tab has no SGB BOOT row */
 UINT8 pick_rom;				/* the list is up for GAME: to take a game from (sdlist.c) */
 UINT8 tab_to_sd;				/* START on the SET tab: the SD tab is next, not HELP */
 UINT8 cfg_can_jump;			/* this console can start a game without the boot ROM */

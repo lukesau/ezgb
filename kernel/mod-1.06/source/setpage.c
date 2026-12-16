@@ -6,8 +6,8 @@
 
      page 1   TIME / SET, the date and time, AUTO SAVE     (Set_window, RTC.c)
               RTC SD BACKUP, FAST LAUNCH, GAME             (here)
-     page 2   CLEAN NAMES, HIDE FILES, SORT BY PLAYS, SGB BOOT, SKIP BOOT ROM,
-              DAILY BACKUP
+     page 2   CLEAN NAMES, HIDE FILES, SORT BY PLAYS, SGB BOOT (not where our
+              stage1 handles the SGB), SKIP BOOT ROM, DAILY BACKUP
      page 3   THEME, FONT, and the color picker's BG, TEXT, ACCENT
 
    The cursor runs down through all of them: DOWN from a page's last row is
@@ -61,6 +61,18 @@
 static const UINT8 row_page[ROWS] = {0U, 0U, 0U, 1U, 1U, 1U, 1U, 1U, 1U, 2U, 2U, 2U, 2U, 2U};
 static const UINT8 row_at[ROWS] = {9U, 11U, 13U, 3U, 5U, 7U, 9U, 11U, 13U, 3U, 5U, 9U, 11U, 13U};	/* the text row; the picker's heading is page 3's row 7 */
 
+/* SGB BOOT is not on the page where our stage1 handles the SGB: there is
+   nothing to choose. The rows under it move up. */
+#define absent(row)	(((row) == ROW_SGB) && sgb_auto)
+
+static UINT8 row_line(UINT8 row)
+{
+	UINT8 t = row_at[row];
+
+	if(sgb_auto && ((row == ROW_SKIP) || (row == ROW_DAILY))) t -= 2U;
+	return t;
+}
+
 /* 0 or 1 for a checkbox row */
 static UINT8 row_on(UINT8 row)
 {
@@ -100,11 +112,7 @@ static void row_act(UINT8 row)
 			cfg_flaunch[0] = '#';
 		}
 	}
-	else if(row == ROW_SGB)
-	{
-		if(sgb_auto) return;
-		what = CFG_SGB;
-	}
+	else if(row == ROW_SGB) what = CFG_SGB;
 	else if(row == ROW_THEME)
 	{
 		/* the next theme, or with back the one before: light, dark, DV,
@@ -242,7 +250,7 @@ static void boxed(const UINT8 *s, UINT8 col, UINT8 cells, UINT8 trow, UINT8 how,
 static void color_draw(UINT8 row, UINT8 hot)
 {
 	UINT8 s[3];
-	UINT8 trow = row_at[row];
+	UINT8 trow = row_line(row);
 	UINT8 c;
 	UINT8 v;
 
@@ -335,7 +343,7 @@ static void row_draw(UINT8 row, UINT8 sel)
 {
 	static const char names[THEMES][7] = {"LIGHT", "DARK", "RED", "GREEN", "PURPLE", "BLUE", "CUSTOM", "DV"};
 	UINT8 s[41];
-	UINT8 trow = row_at[row];
+	UINT8 trow = row_line(row);
 	UINT8 y = (UINT8)(trow << 3);
 	UINT8 n;
 	UINT8 i;
@@ -346,9 +354,9 @@ static void row_draw(UINT8 row, UINT8 sel)
 		color_draw(row, sel ? 3U : 4U);
 		return;
 	}
-	if((row == ROW_GAME) || (row == ROW_THEME) || (row == ROW_FONT) || ((row == ROW_SGB) && sgb_auto))
+	if((row == ROW_GAME) || (row == ROW_THEME) || (row == ROW_FONT))
 	{
-		/* a value, from column 6 for the game and 13 for the others */
+		/* a value, from column 6 for the game and in a box for the others */
 		memset(s, ' ', 40U);
 		s[40] = 0U;
 		if(row == ROW_GAME)
@@ -370,7 +378,6 @@ static void row_draw(UINT8 row, UINT8 sel)
 			return;
 		}
 		else if(row == ROW_THEME) v = names[theme_now()];
-		else if(row == ROW_SGB) v = "AUTO";		/* our stage1 sends the packets itself */
 #ifdef LANG_ZH
 		else v = "12PX";			/* the Chinese build's text is always 12px */
 #else
@@ -381,16 +388,8 @@ static void row_draw(UINT8 row, UINT8 sel)
 		   pixels, which is more of the name */
 		if(n > (ui_font ? 26U : 14U)) n = ui_font ? 26U : 14U;
 		memcpy(s, v, n);
-		if((row == ROW_THEME) || (row == ROW_FONT))
-		{
-			s[n] = 0U;
-			boxed(s, 12U, 7U, trow, locked(row) ? 2U : sel, 0U);
-			return;
-		}
-		if(sel) color(SEL_INK, SEL_PAPER, SOLID);
-		else color(BLACK, WHITE, SOLID);
-		Draw_Text(s, 7U, 13U, trow);
-		color(BLACK, WHITE, SOLID);
+		s[n] = 0U;
+		boxed(s, 12U, 7U, trow, locked(row) ? 2U : sel, 0U);
 		return;
 	}
 	if(!blank)
@@ -436,10 +435,10 @@ static void rows_draw(UINT8 page)
 	blank = 1U;
 	for(i = 0U; i < ROWS_NOW; i++)
 	{
-		if(row_page[i] != page) continue;
+		if((row_page[i] != page) || absent(i)) continue;
 		strcpy((char *)s, labels[i]);
 		if((i == ROW_SKIP) && locked(i)) color(DKGREY, WHITE, SOLID);
-		Draw_Text(s, (UINT8)strlen((char *)s), 0U, row_at[i]);
+		Draw_Text(s, (UINT8)strlen((char *)s), 0U, row_line(i));
 		color(BLACK, WHITE, SOLID);
 		row_draw(i, 0U);
 	}
@@ -555,12 +554,12 @@ static UINT8 page2_loop(UINT8 start)
 				return 0U;
 			}
 			to = (UINT8)(row - 1U);
-			while(locked(to)) to--;		/* THEME: is never locked */
+			while(locked(to) || absent(to)) to--;		/* THEME: is never locked */
 		}
 		else if(keys & J_DOWN)
 		{
 			if(row + 1U < ROWS_NOW) to = (UINT8)(row + 1U);
-			while(locked(to) && (to + 1U < ROWS_NOW)) to++;
+			while((locked(to) || absent(to)) && (to + 1U < ROWS_NOW)) to++;
 			if(locked(to)) to = row;
 		}
 		else if(keys & (J_LEFT | J_RIGHT))

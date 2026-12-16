@@ -710,8 +710,9 @@ firmware and at full speed the tab is as it was.
 
 **The settings file.** (`LASTROM=` was written at each launch until later
 the same day: see the second run.) With no `/EZGB.CFG`, a one-line `/FLAUNCH.CFG` gives
-the fast launch game. `SGB BOOT:` shows `AUTO` when our stage1 handles the
-Super Game Boy.
+the fast launch game. `SGB BOOT:` showed `AUTO` when our stage1 handles the
+Super Game Boy; since 2026-12-16 the row is left out there and the ones
+under it move up.
 
 ### After the first run on a cart (2026-11-25)
 
