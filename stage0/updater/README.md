@@ -1,14 +1,15 @@
 # The firmware updater from source
 
-EZ Flash's updaters (`Update_FW4.gb`, `Update_FW5_2021-9-18.gb`, `Update_FW6_20261127.gb`) are a
+EZ Flash's updaters (`Update_FW4.gb`, `Update_FW5_2021-9-18.gb`, `Update_FW6_20261127.gb`,
+`Update_FW7_20261216.gb`) are a
 32 KB Game Boy program followed by the bitstream it writes to the config
 flash ([../docs/updater.md](../docs/updater.md)). This is that program in
-C, for all three firmwares from one source. `make` builds it identical to stock:
+C, for all four firmwares from one source. `make` builds it identical to stock:
 with the stock bitstreams after it, the result is the official file.
 
 ```bash
 stage1/decomp/tools/build-sdcc29.sh     # once: SDCC 2.9.0 into tools/sdcc-2.9.0
-make -C stage0/updater                  # build/<fw4|fw5-0918|fw6>/updater-code.gb
+make -C stage0/updater                  # build/<fw4|fw5-0918|fw6|fw7>/updater-code.gb
 make -C stage0/updater match            # per function, against the official updaters
 stage0/updater/tools/link.py fw4 --label "My build" --payload slotB.bin -o Update.gb
 ```
@@ -69,6 +70,9 @@ its header is the sum of the program plus `$7EE0`, where every earlier
 updater has `$7F70`; what the constant stands for is not known. The
 release of 2026-11-24 and the test build of 11-17 had FW5's `FlashPoll`
 (two bytes from FW5's program: the digit and the checksum).
+
+FW7's program (`-DFW=7`) is FW6's with `ver:7`, two bytes of difference
+again.
 
 The FW5 file carries a second bitstream after the first. The program's
 loop stops at 149,516 bytes, so it is never written; `link.py` leaves it
