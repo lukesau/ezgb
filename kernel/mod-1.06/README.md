@@ -79,7 +79,7 @@ size has not been tried, here or there.
 ## Changes
 
 `diff -r --strip-trailing-cr kernel/stock-1.06 kernel/mod-1.06` shows all of
-them. The version is in `VERSION` and shows on the HELP tab as `MOD 1.3`,
+them. The version is in `VERSION` and shows on the HELP tab as `K1.06 MOD 1.3`,
 under the site.
 
 | Change | Files |
@@ -101,9 +101,10 @@ under the site.
 | A launch jumps past the boot ROM when the console allows it; the kernel sets the palettes in CGB mode | `source/launch.s`, `source/ezcfg.c`, `source/GBcard_OP.c`, `source/main.c`, `makefile` |
 | Fast launch: `FLAUNCH=` starts a game at power-on | `source/ezcfg.c`, `source/main.c` |
 | The load box stays at `Loading...` until the screen goes off, with no delay: the source as received then shows `LOAD OK!` for 0.4 s, or a new save's line for 0.6 s | `source/Bank_fun.c` |
-| Development only, in a `make mod-1.06 DEBUG=1` build (`release/en/ezgb-debug.dat`, intermediates in `build/debug`, the HELP tab says `MOD 1.3 DEBUG`; `MOD_DEBUG` in C and in `build/debug.inc` for the assembly), the only thing it adds: the loaded game is summed and compared with its header's global checksum before the hand-over, up to 4 MB. A sum that differs gives a black screen until A, then the launch goes on. The screen is off (white) while it sums. `DEBUG=1 ROMCHECK=0` is a debug build without it. About 6 s a megabyte on a DMG by the cycle count; a ROM whose header is wrong fails it | `source/launch.s`, `makefile`, `source/ui_text.h` |
+| Development only, in a `make mod-1.06 DEBUG=1` build (`release/en/ezgb-debug.dat`, intermediates in `build/debug`, the HELP tab says `K1.06 MOD 1.3 DEBUG`; `MOD_DEBUG` in C and in `build/debug.inc` for the assembly), the only thing it adds: the loaded game is summed and compared with its header's global checksum before the hand-over, up to 4 MB. A sum that differs gives a black screen until A, then the launch goes on. The screen is off (white) while it sums. `DEBUG=1 ROMCHECK=0` is a debug build without it. About 6 s a megabyte on a DMG by the cycle count; a ROM whose header is wrong fails it | `source/launch.s`, `makefile`, `source/ui_text.h` |
 | With SORT BY PLAYS off a launch counts nothing and writes nothing to `/.ezgbplays`. The file is still read at boot, since it carries the stars and the setting, and written on a star or a change of the setting | `source/plays.c` |
 | The fast-load key on every console: `$7FD3 = 0`, `$7FD4 = $11` before a load, as the 0918 mod writes it, where the source as received writes `$7FD4 = 0` and is fast on a color console only ([firmware-diff.md](../../stage0/docs/firmware-diff.md)). Not timed on a cart | `source/Bank_fun.c`, `source/sdlist.c`, `source/ezgb_hw.h` |
+| On an FW6 that gives no mod version a ROM is loaded in runs of at most 32 sectors: EZ Flash's FW6 and FW6 mod 1.0 lose two bytes of every other 32 KB when a run is a 32 KB cluster ([fw6.md](../../stage0/docs/fw6.md#the-rom-load)) | `source/Bank_fun.c`, `source/ezcfg.c` |
 | SGB BOOT: the header packets a Super Game Boy needs | `source/sgb.s`, `source/ezcfg.c`, `makefile` |
 | Two more SET pages for the mod's settings | `source/setpage.c`, `source/ezcfg.c`, `source/RTC.c` |
 | Themes: light, dark and four colors | `source/ezcfg.c` |
@@ -114,8 +115,7 @@ under the site.
 | A text viewer for `.txt`, `.ini`, `.md` and `.cfg` | `source/textview.c`, `source/rommenu.c` |
 | The daily save backup | `source/savemgr.c`, `source/sdlist.c`, `source/ezcfg.c` |
 | Custom and DV themes, the SLIM font, and the rest of the settings file | `source/ezcfg.c`, `source/font12.c`, `source/font12_data.s`, `source/setpage.c` |
-| `MOD` version line on the HELP tab | `VERSION`, `makefile`, `source/ui_text.h`, `source/Help.c` |
-| The HELP tab laid out as the 0918 mod's: the versions, the site, the mod, where it is from, a blank row between each; in the 12px fonts from x 4 with no `ver:` label. The Chinese build keeps its rows | `source/Help.c` |
+| The HELP tab: a line each for the firmware and the kernel with the versions of their mods (`FW6 MOD 1.2`, `K1.06 MOD 1.3`), the site, where the mod is from, the SD speed. The firmware's is there when stage1 leaves it in save RAM ([psram-map.md](../../docs/psram-map.md#marks-from-stage1)), which starts after FW6 mod 1.1. In the 12px fonts from x 4 | `VERSION`, `makefile`, `source/ui_text.h`, `source/Help.c`, `source/ezcfg.c` |
 
 The last four catch up with the 1.06e EZ Flash released on 2026-11-24 (and
 again on 2026-11-27, with two changes to the recent list that are here

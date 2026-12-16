@@ -23,7 +23,7 @@ It is a whole kernel, not a patch.
 
   1. Keep a copy of the ezgb.dat that is on the card's root now.
   2. Copy the file to the card's root and name it ezgb.dat.
-  3. Power on. The HELP tab shows MOD @VERSION@.
+  3. Power on. The HELP tab shows K1.06 MOD @VERSION@.
 
 To go back, put your copy of the old ezgb.dat on the card again.
 
@@ -67,8 +67,9 @@ and firmware can do and leaves the rest out.
 The firmware is optional and separate from the kernel. An updater is a
 Game Boy program: copy it to the card, start it from the file list like a
 game, follow what it says, and switch off when it is done. The boot splash
-then shows the firmware mod's version. The HELP tab shows only the firmware
-number (FW6); the MOD number there is the kernel's.
+then shows the firmware mod's version. The HELP tab's first line has the
+firmware number, such as FW6, and the mod's version after it only with a
+firmware mod newer than FW6 mod 1.1.
 
 An updater rewrites the cart's FPGA configuration. It writes the second of
 two images and never the first, so a write that is cut short leaves the
@@ -80,15 +81,14 @@ trouble, and do not switch off until it says it is done.
 
 To go back, run EZ Flash's updater for the firmware you had.
 
-If the cart has FW6, use FW6 mod 1.1 or later with this kernel. EZ Flash's
-FW6 and FW6 mod 1.0 lose a few bytes of every game they load when the card
-has 32 KB clusters, and some games then crash. Kernel 1.06 mod 1.2 worked
-around that; this one does not, because FW6 mod 1.1 fixes it. FW4 and FW5
-load everything.
+If the cart has FW6, FW6 mod 1.1 or later is recommended. EZ Flash's FW6
+and FW6 mod 1.0 lose a few bytes of every game they load when the card has
+32 KB clusters, and some games then crash. FW6 mod 1.1 fixes it. This
+kernel also avoids it, by loading in smaller pieces on FW6, except for a
+game that FW6 mod 1.0 fast launches: the firmware loads that one itself.
+FW4 and FW5 load everything.
 
-An updater is loaded like a game. To update from one of those two
-firmwares, start the updater from kernel 1.06 mod 1.2. EZ Flash's FW5
-updaters and the FW6 one of 2026-11-27 are damaged while loading otherwise.
-The FW6 mod 1.0 and 1.1 updaters have nothing at the places that get lost.
+An updater is loaded like a game. On one of those two firmwares start it
+from kernel 1.06 mod 1.2 or later, which loads it whole.
 
 @FIRMWARE@

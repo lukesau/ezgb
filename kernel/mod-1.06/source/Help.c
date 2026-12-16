@@ -10,6 +10,7 @@
 #include "banks.h"
 
 #include "Help.h"
+#include "ezcfg.h"
 UINT8 pad_take(void);	/* mod: sgb.s */
 
 
@@ -40,23 +41,26 @@ UINT8 ramfun_Get_FPGA_ver(void)
 
 
 // --------------------------------------------------------------------
-/* mod: the tab is laid out as the 0918 mod's (kernel/mod/base/src/bank8.c,
-   kernel/mod/src/help12.c). The 8px font: the versions on row 3, the site
-   on 5, the mod on 7, where it is from on 9 and 10, the SD speed on 12.
-   The 12px fonts: the same lines from x 4 at pixel rows 24, 44, 64, 84, 96
-   and 116, with no "ver:" label. The Chinese build keeps its rows. */
+/* mod: the tab says what runs on the cart, a line each: the firmware with its
+   mod's version, when it gives one (ezcfg.c fw_detect), the kernel with
+   its mod's, the site, where the mod is from, and the SD speed.
+   The 8px font: rows 3, 5, 7, 9 and 10, 12. The 12px fonts: from x 4 at
+   pixel rows 24, 44, 64, 84 and 96, 116. The Chinese build, whose rows are
+   12 pixels: rows 3, 4, 5, 6 and 7, 8. */
 #ifdef LANG_ZH
-#define HELP_MOD	4
+#define HELP_FW		3
+#define HELP_KERNEL	4
 #define HELP_SITE	5
-#define HELP_SD		6
-#define HELP_GIT	7
+#define HELP_GIT	6
+#define HELP_SD		8
 #else
 #include "list12.h"
 #include "font12.h"
-#define HELP_MOD	7
-#define HELP_SITE	5
-#define HELP_SD		12
+#define HELP_FW		3
+#define HELP_KERNEL	5
+#define HELP_SITE	7
 #define HELP_GIT	9
+#define HELP_SD		12
 
 /* a line of the 12px tab; the text may be a literal of this bank, so it
    goes over on the stack */
@@ -71,34 +75,39 @@ static void help12(const char *t, UINT8 y)
 }
 #endif
 
+/* "FW6 MOD 1.2", or "FW6" when the firmware gives no version, into b (20
+   bytes: at most "FW255 MOD 255.255"). Returns the length. */
+static UINT8 fw_line(char *b, UINT8 fw)
+{
+	UINT8 n;
+
+	b[0] = 'F';
+	b[1] = 'W';
+	_ultoa(fw, b + 2, 10u);
+	if(fw_mod[0])
+	{
+		n = (UINT8)strlen(b);
+		b[n] = ' '; b[n + 1U] = 'M'; b[n + 2U] = 'O'; b[n + 3U] = 'D'; b[n + 4U] = ' ';
+		_ultoa(fw_mod[0], b + n + 5U, 10u);
+		n = (UINT8)strlen(b);
+		b[n] = '.';
+		_ultoa(fw_mod[1], b + n + 1U, 10u);
+	}
+	return (UINT8)strlen(b);
+}
+
 void Help_window(void)__banked
 {
-	UINT8 i,j;
-	UINT8 cc;
-	UINT8 xx;
-	UINT8 yy;
-		BYTE keysrepeat;	
+	UINT8 i;
+	UINT8 n;
+	BYTE keysrepeat;
 	char msg[20];
-	char s[20]=UI_HELP_FWVER;			/* the version string lives in ui_text.h */
-	
-	
-	UINT8 Current_FW_ver;	
-	UINT8 Built_in_ver = 15;		/* built-in FPGA/kernel version shown on the help page */
 
-			
-	xx=160-72;
-	yy=144-72;
-	
-	hw_set_page(A000Address_read_FPGA_ver);//	
-	Current_FW_ver = ramfun_Get_FPGA_ver();
-	hw_set_page(A000Address_TF);//	
-	
-	_ultoa(Current_FW_ver,msg,10u);
-			
-	s[2]	= msg[0];
-	if(msg[1] !=0)
-		s[3]	= msg[1];
-	
+	hw_set_page(A000Address_read_FPGA_ver);
+	i = ramfun_Get_FPGA_ver();
+	hw_set_page(A000Address_TF);
+	n = fw_line(msg, i);
+
 	/* Clear strip at the top right (safe in zh too: Draw_Text uses the 12px APA
 	   APA entry point and box no longer disturbs the console font) */
 	color(WHITE,WHITE,SOLID);
@@ -116,15 +125,9 @@ void Help_window(void)__banked
 #ifndef LANG_ZH
 	if(ui_font)
 	{
-		/* "FW5 K1.06e": one blank between the two, whatever the digits */
-		j = (s[3] == ' ') ? 3U : 4U;
-		msg[0] = s[0]; msg[1] = s[1]; msg[2] = s[2]; msg[3] = s[3];
-		msg[j] = ' ';
-		for(cc = 5U; s[cc]; cc++) msg[(UINT8)(j + cc - 4U)] = s[cc];
-		msg[(UINT8)(j + cc - 4U)] = 0;
 		help12(msg, 24U);
-		help12(UI_HELP_SITE, 44U);
-		help12(UI_HELP_MOD, 64U);
+		help12(UI_HELP_KERNEL, 44U);
+		help12(UI_HELP_SITE, 64U);
 		help12("github.com/lukesau/", 84U);
 		help12("ezgb", 96U);		/* nothing under the first row's g */
 		if(i == 7U) help12("SD SPEED: HALF", 116U);
@@ -132,11 +135,9 @@ void Help_window(void)__banked
 	else
 #endif
 	{
-	Draw_Text(s, UI_LEN(UI_HELP_FWVER), 5, 3);	/* the length comes from the macro, no hand-written 11 */
-	Draw_Text(UI_HELP_VER, UI_LEN(UI_HELP_VER), 0, 3);
+	Draw_Text(msg, n, 0, HELP_FW);
+	Draw_Text(UI_HELP_KERNEL, UI_LEN(UI_HELP_KERNEL), 0, HELP_KERNEL);
 	Draw_Text(UI_HELP_SITE, UI_LEN(UI_HELP_SITE), 0, HELP_SITE);
-	/* mod: the mod's version, from the VERSION file (build/mod_version.h) */
-	Draw_Text(UI_HELP_MOD, UI_LEN(UI_HELP_MOD), 0, HELP_MOD);
 	/* mod: where the mod is from, as the 0918 mod's HELP tab has it */
 	Draw_Text("github.com/lukesau/", 19, 0, HELP_GIT);
 	Draw_Text("ezgb", 4, 0, HELP_GIT + 1);

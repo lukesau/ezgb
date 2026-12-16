@@ -69,25 +69,15 @@
 #define UI_BTN_START            "[A]start"
 
 /* ---------- help page (Help.c) ---------- */
-#define UI_HELP_VER             "ver:"
 #define UI_HELP_SITE            "www.ezflash.cn"
 
-/* Kernel version. The first 3 characters are placeholders: Help.c replaces
-   s[2]/s[3] with the FPGA version ("FWx" -> "FW15" style), so only the last
-   8 characters change. The total length must stay 11.
-   The final letter marks the build: e = English, c = Chinese. */
-#ifdef LANG_ZH
-#define UI_HELP_FWVER           "FWx  K1.06c"
-#else
-#define UI_HELP_FWVER           "FWx  K1.06e"
-#endif
-
-/* mod: the line under the kernel version */
+/* mod: the kernel's line: EZ Flash's version and the mod's, from the VERSION
+   file (build/mod_version.h). At most 20 characters. */
 #include "mod_version.h"
 #ifdef MOD_DEBUG
-#define UI_HELP_MOD             "MOD " MOD_VERSION " DEBUG"	/* a make DEBUG=1 build */
+#define UI_HELP_KERNEL          "K1.06 MOD " MOD_VERSION " DEBUG"	/* a make DEBUG=1 build */
 #else
-#define UI_HELP_MOD             "MOD " MOD_VERSION
+#define UI_HELP_KERNEL          "K1.06 MOD " MOD_VERSION
 #endif
 
 /* ---------- time settings (RTC.c) ---------- */
