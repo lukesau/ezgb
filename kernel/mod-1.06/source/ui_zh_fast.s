@@ -21,6 +21,8 @@
 ;  WR_OR waits like the library's WAIT_STAT (while STAT bit1 is set). With the
 ;  LCD off the mode bits read 0 and it passes at once, so both off-screen and
 ;  display-on drawing are safe (the library's .gmode writes the same way).
+;  mod: interrupts are off from the wait to the last write, as in drawing.s:
+;  one taken in between let the write land in mode 3, where it is lost.
 ; ============================================================================
 
 	.module	ui_zh_fast
@@ -36,6 +38,7 @@ rSTAT		= 0xFF41
 
 ; ---- OR B into the two planes at HL / HL+1 (HL ends at start+1)
 .macro	WR_OR_B ?lbl
+	DI
 lbl:	LDH	A,(rSTAT)
 	AND	#0x02
 	JR	NZ,lbl
@@ -45,10 +48,12 @@ lbl:	LDH	A,(rSTAT)
 	LD	A,(HL)
 	OR	B
 	LD	(HL),A
+	EI
 .endm
 
 ; ---- same with C ----
 .macro	WR_OR_C ?lbl
+	DI
 lbl:	LDH	A,(rSTAT)
 	AND	#0x02
 	JR	NZ,lbl
@@ -58,6 +63,7 @@ lbl:	LDH	A,(rSTAT)
 	LD	A,(HL)
 	OR	C
 	LD	(HL),A
+	EI
 .endm
 
 ; ---- HL += 0x10 ----
@@ -129,12 +135,14 @@ ff_row:
 	LD	L,A				; HL = tile 0 plane0 of this row
 	LD	B,#0x14			; 20 tiles
 ff_tile:
+	DI
 1$:	LDH	A,(rSTAT)			; like the library's WAIT_STAT: wait while in mode 2/3
 	AND	#0x02
 	JR	NZ,1$
 	LD	(HL),D				; plane0
 	INC	HL
 	LD	(HL),E				; plane1
+	EI
 	LD	A,L				; HL += 15 -> next tile's plane0
 	ADD	#0x0F
 	LD	L,A
