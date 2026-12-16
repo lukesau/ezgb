@@ -68,8 +68,8 @@ The firmware is optional and separate from the kernel. An updater is a
 Game Boy program: copy it to the card, start it from the file list like a
 game, follow what it says, and switch off when it is done. The boot splash
 then shows the firmware mod's version. The HELP tab's first line has the
-firmware number, such as FW6, and the mod's version after it only with a
-firmware mod newer than FW6 mod 1.1.
+firmware number, such as FW6, and the mod's version after it with FW6 mod
+1.2 or later. Earlier firmware mods don't give the kernel their version.
 
 An updater rewrites the cart's FPGA configuration. It writes the second of
 two images and never the first, so a write that is cut short leaves the
@@ -81,12 +81,12 @@ trouble, and do not switch off until it says it is done.
 
 To go back, run EZ Flash's updater for the firmware you had.
 
-If the cart has FW6, FW6 mod 1.1 or later is recommended. EZ Flash's FW6
-and FW6 mod 1.0 lose a few bytes of every game they load when the card has
-32 KB clusters, and some games then crash. FW6 mod 1.1 fixes it. This
-kernel also avoids it, by loading in smaller pieces on FW6, except for a
-game that FW6 mod 1.0 fast launches: the firmware loads that one itself.
-FW4 and FW5 load everything.
+If the cart has FW6, FW6 mod 1.2 is recommended. EZ Flash's FW6 and FW6
+mod 1.0 lose a few bytes of every game they load when the card has 32 KB
+clusters, and some games then crash. FW6 mod 1.1 and 1.2 fix it. This
+kernel also avoids it, by loading in smaller pieces on an FW6 that gives no
+version, except for a game that FW6 mod 1.0 fast launches: the firmware
+loads that one itself. FW4 and FW5 load everything.
 
 An updater is loaded like a game. On one of those two firmwares start it
 from kernel 1.06 mod 1.2 or later, which loads it whole.

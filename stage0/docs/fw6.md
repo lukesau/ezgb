@@ -255,7 +255,9 @@ These are from the design with no delays. The finished FW6 mod 1.1 bitstream,
 simulated the same way, gives the same margins and loses nothing, also after
 an SD error. On a cart (2026-12-15), with a card of 32 KB
 clusters and the 1.06 mod 1.1 kernel, which has no limit, two test ROMs that
-check every byte of themselves loaded whole.
+check every byte of themselves loaded whole. They did again on 2026-12-16 with
+FW6 mod 1.2, which has the same logic and gives its version, and the 1.06 mod
+1.3 kernel, which then has no limit either.
 `stage0/tools/build-stage0.sh fw6` builds it, and proves the result equal to stock's netlist with that one
 enable gated and nothing else changed (`--page-hold` in `mkise.py` and
 `prove-ise.py`).
