@@ -82,6 +82,8 @@ UINT8 sgb_auto;				/* our stage1 handles the SGB: the SET tab has no SGB BOOT ro
 UINT8 pick_rom;				/* the list is up for GAME: to take a game from (sdlist.c) */
 UINT8 tab_to_sd;				/* START on the SET tab: the SD tab is next, not HELP */
 UINT8 cfg_can_jump;			/* this console can start a game without the boot ROM */
+UINT8 fw_mod[2];			/* the firmware mod's version, 0, 0 for none given */
+UINT8 fw_bad_load;			/* FW6 that may lose bytes of a ROM (fw_detect) */
 UINT8 custom_ok;			/* COLORS= gave the custom theme its colors */
 static UINT8 custom_ramp[8];
 static UINT8 live_ramp[8];		/* the colors on screen (theme_apply) */
@@ -1040,6 +1042,33 @@ static void launch_mode_set(void)
 	else launch_mode = cgb_mode ? 2U : 0U;
 }
 
+/* The firmware mod's version, which our stage1 leaves at $A408: major,
+   minor and ~(major + minor). It counts only with this boot's "SB" or "SN"
+   from the same stage1, so one left behind by another firmware does not. FW6 mod 1.0 and 1.1 leave none.
+   FW6 as EZ Flash released it, and FW6 mod 1.0, lose bytes of a ROM that is
+   loaded in runs of 32 KB (stage0/docs/fw6.md "The ROM load"). FW6 mod 1.1
+   does not, but looks the same from here, so every FW6 with no version gets
+   the short runs. */
+static void fw_detect(UINT8 ours)
+{
+	UINT8 v;
+
+	fw_mod[0] = info_get(0x408U);
+	fw_mod[1] = info_get(0x409U);
+	v = (UINT8)~(fw_mod[0] + fw_mod[1]);
+	if(!ours || !fw_mod[0] || (info_get(0x40AU) != v))
+	{
+		fw_mod[0] = 0U;
+		fw_mod[1] = 0U;
+	}
+	info_put(0x408U, 0U);		/* for this boot only */
+
+	hw_set_page(A000Address_read_FPGA_ver);
+	v = HW_WINDOW_REG;
+	hw_set_page(A000Address_TF);
+	fw_bad_load = ((v == 6U) && !fw_mod[0]) ? 1U : 0U;
+}
+
 static void console_detect(void)
 {
 	static const UINT8 dmg_regs[8] = {0xB0U, 0x01U, 0x13U, 0x00U, 0xD8U, 0x00U, 0x4DU, 0x01U};
@@ -1056,7 +1085,9 @@ static void console_detect(void)
 	memcpy(boot_regs, cgb_mode ? cgb_regs : dmg_regs, 8U);
 
 	m = info_get(0x413U);
-	if((info_get(0x412U) == 'S') && ((m == 'B') || (m == 'N')))
+	i = ((info_get(0x412U) == 'S') && ((m == 'B') || (m == 'N'))) ? 1U : 0U;
+	fw_detect(i);
+	if(i)
 	{
 		no_dmg = 1U;			/* a stage1 from before the registers could be on an SGB */
 		for(i = 0U; i < 8U; i++) rec[i] = info_get((UINT16)(0x428U + i));

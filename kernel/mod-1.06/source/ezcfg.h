@@ -54,6 +54,8 @@ extern char cfg_flaunch[FLAUNCH_MAX + 1U];
 #define CFG_FONT	2U
 #define CFG_SGB		3U
 #define CFG_OTHER	4U
+extern UINT8 fw_mod[2];		/* the firmware mod's version, major and minor; 0, 0 when it gives none */
+extern UINT8 fw_bad_load;	/* FW6 that may lose bytes of a ROM: short runs (Bank_fun.c) */
 void cfg_changed(UINT8 what) __banked;
 void cfg_flush(void) __banked;		/* the SET tab's changes to the file */
 UINT8 cfg_flaunch_pick(const char *name) __banked;

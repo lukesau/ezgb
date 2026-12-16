@@ -6,6 +6,7 @@
 #include <gbdk/console.h>
 #include "Bank_fun.h"
 #include "main.h"
+#include "ezcfg.h"
 UINT8 pad_take(void);	/* mod: sgb.s */
 UINT8 cfg_played(UINT8 *dst) __banked;	/* mod: ezcfg.c */
 void mq_start(const UINT8 *s, UINT8 x, UINT8 row, UINT8 cells, UINT8 ink, UINT8 paper) __banked;	/* mod: modmisc.c, a name that scrolls */
@@ -1497,7 +1498,11 @@ UINT32 Check_game_save_FAT(TCHAR *pfilename)__banked
 	FAT_table_P = (UINT32*)SD_buffer;
 			FAT_table_P[0x1F0/4] = gamefilesize;//size
 			FAT_table_P[0x1F4/4] = 0x1;  //rom copy to psram
-			FAT_table_P[0x1F8/4] = (&EZcardFs)->csize;
+			/* Sectors the loader copies at a time: the cluster size, or
+			   at most 32 on a FW6 that may lose bytes of a 32 KB run
+			   (ezcfg.c fw_detect). 32 never gets to the end of a memory
+			   page. */
+			FAT_table_P[0x1F8/4] = (fw_bad_load && ((&EZcardFs)->csize > 32U)) ? 32U : (&EZcardFs)->csize;
 	return 0;
 
 fat_fail:

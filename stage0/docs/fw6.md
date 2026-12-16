@@ -262,17 +262,20 @@ enable gated and nothing else changed (`--page-hold` in `mkise.py` and
 
 **The ways around it.** A run of 32 sectors never reaches the end of a page.
 
-- The 1.06 mod 1.2 kernel (`Check_game_save_FAT`,
+- The 1.06 mod kernel from 1.2 on (`Check_game_save_FAT`,
   `kernel/mod-1.06/source/Bank_fun.c`) asks for the cluster size or 32,
   whichever is less, so a game started from it loads whole on FW6 as EZ Flash
-  released it. Later kernels ask for the cluster size again, since the fault
-  is fixed in the firmware: on FW6 they need FW6 mod 1.1, or a card with
-  clusters of 16 KB or less. The limit also has a cost on FW4, whose loader
-  always pauses after a run, about 20 ms: with 32 KB clusters it doubles the
-  pauses. The kernel itself is loaded by stage1, and on a firmware with
-  the fault the kernel file still loses those bytes. The English mod kernel
-  has nothing there; the Chinese one has two bytes in each of banks 25 and
-  29, and the mod 7.1 and 7.2 kernels have two in bank 5.
+  released it. From 1.3 on it does so only on an FW6 that gives no mod
+  version ([psram-map.md](../../docs/psram-map.md#marks-from-stage1)):
+  EZ Flash's, FW6 mod 1.0, and 1.1, which has the fix but doesn't say so.
+  An FW6 mod after 1.1 gives its version and gets whole clusters, and so do
+  FW4 and FW5. On FW4, whose loader always pauses after a run, about 20 ms,
+  the limit would double the pauses with 32 KB clusters.
+- What stage1 loads is not covered by that. The kernel file still loses
+  those bytes on a firmware with the fault: the English mod kernel has
+  nothing there, the Chinese one has two bytes in each of banks 25 and 29,
+  and the mod 7.1 and 7.2 kernels have two in bank 5. A game that FW6 mod
+  1.0's stage1 fast launches loses them too.
 - [run-limit-fw6.psm](../run-limit-fw6.psm) puts the same limit in the
   PicoBlaze's load routine (`cmd_load_rom`), for every load. It is for
   `build-stage1-updater.sh fw6`, which patches EZ Flash's bitstream and can't
