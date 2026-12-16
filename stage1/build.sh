@@ -36,12 +36,14 @@ python3 "$repo/stage1/tools/mkwordmark.py" "$here/art/ezflash.txt" "$here/art/jr
 # the FW6 mod counts its versions on its own)
 vf=${VERSION_FILE:-$here/VERSION}
 fw=$(sed -n 1p "$vf"); mod=$(sed -n 2p "$vf")
+major=${mod%%.*}; minor=${mod#*.}         # numbers, for the kernel (hw.h PSRAM_FW_MOD)
 # STAGE1_CFLAGS=-DFORCE_DMG: test build for acting as a DMG on a color console.
 # No CGB flag, so the boot ROM picks compatibility mode, and a DMG's registers
 # in the record (docs/skip-boot-rom.md)
 cgb_flag=-c
 case "${STAGE1_CFLAGS:-}" in *-DFORCE_DMG*) cgb_flag=; mod="$mod-DMG" ;; esac
-printf '#define FW_NUMBER %s\n#define FW_TEXT "FW%s-MOD %s"\n' "$fw" "$fw" "$mod" > "$b/version.h"
+printf '#define FW_NUMBER %s\n#define FW_TEXT "FW%s-MOD %s"\n#define FW_MOD_MAJOR %s\n#define FW_MOD_MINOR %s\n' \
+    "$fw" "$fw" "$mod" "$major" "$minor" > "$b/version.h"
 CFLAGS="-msm83 --opt-code-size --max-allocs-per-node 20000 -I$here/src -I$b ${STAGE1_CFLAGS:-}"
 rels=""
 for c in "$here"/src/*.c "$b/font8.c" "$b/icon.c" "$b/wordmark.c"; do

@@ -99,7 +99,21 @@ static void mark_sgb(uint8_t sent)
         PSRAM[PSRAM_BOOT_REGS + i] = BOOT_REGS[i];
     PSRAM[PSRAM_SGB_SENT] = 'S';
     PSRAM[PSRAM_SGB_SENT + 1] = sent ? 'B' : 'N';
+    PSRAM[PSRAM_FW_MOD] = 0;            /* mark_fw, when the kernel starts */
     psram_unmap();
+}
+
+/* Tell the kernel this firmware mod's version (PSRAM_FW_MOD). Only on the way
+ * to the kernel: after a fast launch the next boot may be another firmware. */
+static void mark_fw(void)
+{
+#ifndef NO_FW_MARK
+    psram_map(PSRAM_META);
+    PSRAM[PSRAM_FW_MOD] = FW_MOD_MAJOR;
+    PSRAM[PSRAM_FW_MOD + 1] = FW_MOD_MINOR;
+    PSRAM[PSRAM_FW_MOD + 2] = 0xFF - (FW_MOD_MAJOR + FW_MOD_MINOR);
+    psram_unmap();
+#endif
 }
 
 /* FLAUNCH= target from EZGB.CFG, opened; 0 when there is none */
@@ -268,6 +282,7 @@ void main(void)
         wait_frames(60);
     }
     print_center(DETAIL_ROW, "OSINIT...");
+    mark_fw();
     /* stock FW5 stage1 hands the FPGA the boot A: the kernel's $7FD4 is
      * added to it, so a stock kernel's $00 gives the $11 fast-load key on
      * CGB and GBA, as with stock firmware */

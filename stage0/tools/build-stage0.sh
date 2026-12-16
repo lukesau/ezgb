@@ -60,6 +60,11 @@ if [ "$prove" != 0 ]; then
     [ -z "$blocks" ] || [ -f "$repo/fpga/fw5-nx/edge/blk/picoblaze.blk" ] || { echo "run stage0/tools/fw5-prove.sh first (fpga/fw5-nx)" >&2; exit 1; }
 fi
 
+# a FW6 without the fix must not look like one with it (stage1/src/hw.h PSRAM_FW_MOD)
+if [ "$fw" = fw6 ] && [ "$patches" = 0 ]; then
+    export STAGE1_CFLAGS="${STAGE1_CFLAGS:-} -DNO_FW_MARK"
+fi
+
 # 1. stage1 and the PicoBlaze's programs as blobs
 w=$repo/fpga/ise/$fw-$stage1
 [ "$patches" = 0 ] && w=$w-nopatch

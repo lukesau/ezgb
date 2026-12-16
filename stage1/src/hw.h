@@ -62,6 +62,15 @@
  * sends them itself and its SGB BOOT setting is shown as AUTO. The kernel
  * clears it (kernel/mod/src/ezcfg.c stage1_skip_mark). */
 #define PSRAM_SGB_SENT 0x412
+/* Page $11 $A408-$A40A: this firmware mod's version, major, minor (stage1/VERSION)
+ * and ~(major + minor), so the kernel can go by it. Major 0 is none: the
+ * check byte is for a record that faded or was never written. Cleared at
+ * every boot and written when the kernel is about to start, after "SB" or
+ * "SN", without which the kernel does not believe it. FW6 mod 1.0 and 1.1
+ * do not write it. The 1.06 kernel takes FW6 without it for one that loses
+ * bytes of a ROM (stage0/docs/fw6.md), so a build of FW6's logic as
+ * received must not write it: STAGE1_CFLAGS=-DNO_FW_MARK. */
+#define PSRAM_FW_MOD 0x408
 /* Page $11 $A428-$A42F, written every boot: BOOT_REGS, so the kernel's jump to
  * a game (kernel/mod/asm/skip_boot.asm) can hand over this console's boot
  * registers. The kernel clears A (kernel/mod/src/ezcfg.c stage1_skip_mark). */

@@ -41,6 +41,11 @@ reading outside 1-9. The register is wiring in the FPGA
 ([design.md](../stage0/docs/design.md#the-version-byte)). Stage1's mod version
 is separate from the kernel mod's.
 
+The mod version also goes to the kernel, as two bytes in save RAM
+([psram-map.md](../docs/psram-map.md#marks-from-stage1)), so a kernel can go
+by the firmware it runs on. `-DNO_FW_MARK` leaves it out, for an FW6 built
+without the load fix (`build-stage0.sh` with `PATCHES=0` sets it).
+
 ## Build knobs
 
 | Variable | Default | Effect |
