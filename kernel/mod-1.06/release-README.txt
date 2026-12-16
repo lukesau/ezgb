@@ -66,8 +66,9 @@ and firmware can do and leaves the rest out.
 
 The firmware is optional and separate from the kernel. An updater is a
 Game Boy program: copy it to the card, start it from the file list like a
-game, follow what it says, and switch off when it is done. The HELP tab
-then shows the firmware and its MOD version.
+game, follow what it says, and switch off when it is done. The boot splash
+then shows the firmware mod's version. The HELP tab shows only the firmware
+number (FW6); the MOD number there is the kernel's.
 
 An updater rewrites the cart's FPGA configuration. It writes the second of
 two images and never the first, so a write that is cut short leaves the
