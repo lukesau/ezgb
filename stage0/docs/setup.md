@@ -142,6 +142,10 @@ with the two routines the read patch calls a word lower
 length of a load's runs ([fw6.md](fw6.md#the-rom-load)). No FW6 updater built here has
 been run on a cart.
 
+FW7 does too (`fw7`), from its slot B image in `fpga/cart/fw7.bin` and
+its export in `fpga/fw7`, without the limit on a load's runs, which it
+does not need ([fw7.md](fw7.md#the-rom-load)).
+
 It expects, on the build host, `~/fpga/cart/fw4-updater.bin` and
 `~/fpga/cart/fw5/0918.bin` (the stock slot B images), and locally
 `fpga/fw4-decode/bram` and `fpga/fw5-decode/bram-0918` (their decoded

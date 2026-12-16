@@ -262,6 +262,9 @@ FW6 mod 1.2, which has the same logic and gives its version, and the 1.06 mod
 enable gated and nothing else changed (`--page-hold` in `mkise.py` and
 `prove-ise.py`).
 
+EZ Flash's fix came with FW7 on 2026-12-16 and goes about it another
+way ([fw7.md](fw7.md#the-rom-load)).
+
 **The ways around it.** A run of 32 sectors never reaches the end of a page.
 
 - The 1.06 mod kernel from 1.2 on (`Check_game_save_FAT`,

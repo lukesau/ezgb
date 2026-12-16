@@ -26,6 +26,7 @@ Slots A and B are both stage0: two configurations of the same chip.
 | `fw4/rtl/`, `fw4/blocks/` | the readable Verilog of FW4 and the block files that tie it to the bitstream |
 | `fw5-0918/` | the modules and block files where FW5-0918 differs from FW4 |
 | `fw6/` | the modules where FW6 differs from FW5-0918, its stitched top and the names its whole-design proof matches by ([README](fw6/README.md)) |
+| `fw7/` | the modules where FW7 differs from FW6, the same way ([README](fw7/README.md)) |
 | `updater/` | the firmware updater's program in C, FW4's and FW5-0918's, identical to stock ([README](updater/README.md)) |
 | `flash-read.psm`, `sd-recover-fw5-0918.psm`, `run-limit-fw6.psm` | our patches to the PicoBlaze's programs |
 | `sim/` | the whole design as simulatable Verilog, with models of the flash, the SD card and the Game Boy bus |
@@ -48,6 +49,7 @@ exported from them, live in the ignored `fpga/` folder.
 | [flash-map.md](docs/flash-map.md) | the config flash's layout and what a bitstream contains |
 | [firmware-diff.md](docs/firmware-diff.md) | FW4 against FW5-0731 and FW5-0918 |
 | [fw6.md](docs/fw6.md) | FW5-0918 against FW6 |
+| [fw7.md](docs/fw7.md) | FW6 against FW7 |
 | [updater.md](docs/updater.md) | how the stock updater writes the flash |
 | [flash-dump.md](docs/flash-dump.md), [sd-recovery.md](docs/sd-recovery.md) | two of our PicoBlaze patches |
 | [toolchain.md](docs/toolchain.md) | reference for prjcombine, the `s3*` tools and ISE |
@@ -63,8 +65,8 @@ later placed and routed back into an identical bitstream. Three layers:
    for FW4: every slice cell is in one of 22 blocks, each proven, and the
    stitched top level is proven and simulates identically. FW5-0918 is
    proven in 27 blocks, its console `/RESET` edge included, and its
-   stitched top level is proven too. FW6 is proven whole against
-   its stitched top level, matched at the registers
+   stitched top level is proven too. FW6 and FW7 are proven whole against
+   their stitched top levels, matched at the registers
    (`tools/fw6-prove.sh`).
 3. **Placement and routing data**, to turn the readable design back into
    the exact bitstream. Started: [ise/](ise/README.md) builds the readable

@@ -14,7 +14,7 @@ FW6 (2026-11-24, replaced on 2026-11-27). The rebuilds below don't use it.
 **License in short.** The repository is AGPLv3. Two parts are also under
 the Apache License 2.0, so that EZ Flash, or anyone, can use them in
 software they ship: the whole firmware mod (our stage1 and the PicoBlaze
-patches, on FW4, FW5 and FW6) and the whole of this project's mod of
+patches, on FW4, FW5, FW6 and FW7) and the whole of this project's mod of
 kernel 1.06 ([kernel/mod-1.06](kernel/mod-1.06/README.md)). Not only the
 boot splash: every feature in either. [License](#license) has the list.
 
@@ -293,7 +293,7 @@ under the AGPLv3 above or under the
 parts EZ Flash could use in the software it ships, which the AGPLv3 would
 not let it do.
 
-- **The firmware mod, all of it** (the FW4, FW5 and FW6 mod firmware):
+- **The firmware mod, all of it** (the FW4, FW5, FW6 and FW7 mod firmware):
   everything this project runs in the FPGA's place of EZ Flash's.
   - our stage1, all of it: `stage1/src/`, the art in `stage1/art/`, the
     tools that build it (`stage1/tools/mkwordmark.py`, `mkicon.py`,
