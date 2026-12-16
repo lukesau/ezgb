@@ -53,13 +53,14 @@ if fwf.exists():
     args.fw = fwf.read_text().strip()
 FW = {"fw4": ("stage0/fw4/rtl/fw4_top.v", ["stage0/fw4/rtl"], "stage0/fw4/blocks"),
       "fw5-0918": ("stage0/fw5-0918/fw5_top.v", ["stage0/fw5-0918", "stage0/fw4/rtl"], "fpga/fw5-nx/edge/blk"),
-      "fw6": ("stage0/fw6/fw6_top.v", ["stage0/fw6", "stage0/fw5-0918", "stage0/fw4/rtl"], "stage0/fw6")}
+      "fw6": ("stage0/fw6/fw6_top.v", ["stage0/fw6", "stage0/fw5-0918", "stage0/fw4/rtl"], "stage0/fw6"),
+      "fw7": ("stage0/fw7/fw7_top.v", ["stage0/fw7", "stage0/fw6", "stage0/fw5-0918", "stage0/fw4/rtl"], "stage0/fw7")}
 top_rel, rtl_dirs, blk_dir = FW[args.fw]
 blk_dir = args.blocks or repo / blk_dir
 top_src = (repo / top_rel).read_text()
 # inputs the stitched top ties to a constant and leaves unconnected (fw5-top.sh's TIES)
 ties = {}
-if args.fw in ("fw5-0918", "fw6"):
+if args.fw in ("fw5-0918", "fw6", "fw7"):
     m = re.search(r'TIES="([^"]*)"', (repo / "stage0" / "tools" / "fw5-top.sh").read_text())
     for t in (m[1].split() if m else []):
         mod, pv = t.split(":")

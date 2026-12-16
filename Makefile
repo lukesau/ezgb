@@ -31,6 +31,8 @@
 #                                       Update-fw6-ise.gb, versioned by
 #                                       stage1/VERSION.fw6. The proof needs its
 #                                       export in fpga/fw6-1130 (stage0/fw6/README.md)
+#   make stage0-fw7 BUILD_HOST=<host>   and FW7: Update-fw7-ise.gb, stage1/VERSION.fw7,
+#                                       proven against EZ Flash's updater
 #
 # The 1.06 kernel, from EZ Flash's source, with GBDK-2020 4.5.0 in
 # tools/gbdk-2020-4.5.0 (or GBDK2020=<its gbdk folder>):
@@ -46,6 +48,7 @@
 
 MOD := $(shell sed -n 2p stage1/VERSION)
 MOD6 := $(shell sed -n 2p stage1/VERSION.fw6)
+MOD7 := $(shell sed -n 2p stage1/VERSION.fw7)
 OUT := fpga/stage1
 export STAGE1 PATCHES PROVE UPDATER BUILD_HOST
 
@@ -85,6 +88,11 @@ stage0-fw6: $(OUT)/Update-fw6-ise.gb
 $(OUT)/Update-fw6-ise.gb: FORCE
 	VERSION_FILE=$(CURDIR)/stage1/VERSION.fw6 stage0/tools/build-stage0.sh fw6 "To FW6-MOD $(MOD6)" $@
 
+stage0-fw7: $(OUT)/Update-fw7-ise.gb
+
+$(OUT)/Update-fw7-ise.gb: FORCE
+	VERSION_FILE=$(CURDIR)/stage1/VERSION.fw7 stage0/tools/build-stage0.sh fw7 "To FW7-MOD $(MOD7)" $@
+
 GBDK2020 ?= $(CURDIR)/tools/gbdk-2020-4.5.0/gbdk
 
 stock-1.06:
@@ -105,4 +113,4 @@ check-slotb:
 	STAGE1=stock PATCHES=0 stage0/tools/build-stage1-updater.sh fw5-0918
 
 FORCE:
-.PHONY: stock-1.06 mod-1.06 dist-1.06 stock compare check clean updaters check-slotb stage0 stage0-fw6 stage0-stock FORCE
+.PHONY: stock-1.06 mod-1.06 dist-1.06 stock compare check clean updaters check-slotb stage0 stage0-fw6 stage0-fw7 stage0-stock FORCE

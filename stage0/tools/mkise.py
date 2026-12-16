@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Write an ISE project for the readable design: Verilog, UCF, XST script.
 
-    stage0/tools/mkise.py OUTDIR --bram DIR [--bram DIR ...] [--fw fw4|fw5-0918|fw6]
+    stage0/tools/mkise.py OUTDIR --bram DIR [--bram DIR ...] [--fw fw4|fw5-0918|fw6|fw7]
 
 The design is the firmware's stitched top (fw4: stage0/fw4/rtl/fw4_top.v;
-fw5-0918: stage0/fw5-0918/fw5_top.v; fw6: stage0/fw6/fw6_top.v), the primitives as the bitstream has
+fw5-0918: stage0/fw5-0918/fw5_top.v; fw6: stage0/fw6/fw6_top.v; fw7: stage0/fw7/fw7_top.v), the primitives as the bitstream has
 them over the readable <prefix>_logic, and the blocks its header lists,
 each from the first module directory that has it (FW5: stage0/fw5-0918,
 then FW4's). The top is copied to OUTDIR/top.v with the unused DCMs and
@@ -57,7 +57,8 @@ if args.page_hold and args.fw != "fw6":
 FW = {"fw4": ("stage0/fw4/rtl/fw4_top.v", ["stage0/fw4/rtl"], "stage0/fw4/blocks"),
       "fw5-0918": ("stage0/fw5-0918/fw5_top.v", ["stage0/fw5-0918", "stage0/fw4/rtl"], "fpga/fw5-nx/edge/blk"),
       # FW6 has one block file for the whole design, each register named u_<block>__<name>
-      "fw6": ("stage0/fw6/fw6_top.v", ["stage0/fw6", "stage0/fw5-0918", "stage0/fw4/rtl"], "stage0/fw6")}
+      "fw6": ("stage0/fw6/fw6_top.v", ["stage0/fw6", "stage0/fw5-0918", "stage0/fw4/rtl"], "stage0/fw6"),
+      "fw7": ("stage0/fw7/fw7_top.v", ["stage0/fw7", "stage0/fw6", "stage0/fw5-0918", "stage0/fw4/rtl"], "stage0/fw7")}
 top_rel, rtl_dirs, blk_dir = FW[args.fw]
 top_v = repo / top_rel
 rtl_dirs = [repo / d for d in rtl_dirs]

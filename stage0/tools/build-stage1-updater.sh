@@ -1,14 +1,14 @@
 #!/bin/sh
 # Build a stage1 updater: our stage1 plus the bank 2 flash read patch
-# (stage0/flash-read.psm) in slot B, and on FW5-0918 and FW6 the bank 1 SD
+# (stage0/flash-read.psm) in slot B, and on FW5-0918, FW6 and FW7 the bank 1 SD
 # error recovery patch (stage0/sd-recover-fw5-0918.psm), on FW6 also the run
 # limit patch (stage0/run-limit-fw6.psm), round-trip checked.
 #
-#   BUILD_HOST=<host> stage0/tools/build-stage1-updater.sh fw4|fw5-0918|fw6 LABEL OUT.gb
+#   BUILD_HOST=<host> stage0/tools/build-stage1-updater.sh fw4|fw5-0918|fw6|fw7 LABEL OUT.gb
 #
 # BUILD_HOST=local runs s3patch and s3decode from stage0/tools/s3decode on
 # this machine, with the database in fpga/db and the stock slot B image in
-# fpga/cart/ (fw6-1130.bin for FW6, the build of 2026-11-30).
+# fpga/cart/ (fw6-1130.bin for FW6, the build of 2026-11-30; fw7.bin for FW7).
 #
 # STAGE1=ours (default) runs stage1/build.sh first; STAGE1=stock builds the
 # stock stage1 from source instead (stage1/decomp, needs SDCC 2.9.0).
@@ -18,8 +18,8 @@
 # s3patch/s3decode (stage0/docs/setup.md), plus the stock slot B images
 # ~/fpga/cart/fw4-updater.bin and ~/fpga/cart/fw5/0918.bin. Local inputs: the
 # stock bank 2 BRAMs from fpga/fw4-decode/bram and fpga/fw5-decode/bram-0918,
-# and FW5-0918's stock bank 1 from the latter; FW6's from fpga/fw6-1130/bram.
-# FW6's updater program is built from source (stage0/updater), FW5-0918's
+# and FW5-0918's stock bank 1 from the latter; FW6's from fpga/fw6-1130/bram, FW7's
+# from fpga/fw7/bram. FW6's and FW7's updater program is built from source (stage0/updater), FW5-0918's
 # with the other label, and its stock stage1 is FW5-0918's.
 # Stops first if the host is busy (host-check.sh).
 set -e
@@ -45,6 +45,12 @@ fw6)      layout="--layout fw6"; bank2=D0X19Y5; bank2_in=fw6-1130/bram/D0X19Y5.B
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
           bank1_psm2=stage0/run-limit-fw6.psm; bank1_allow2="--allow 217"
           base=fw6-1130.bin; stock=; s1fw=fw5 ;;
+# FW7: FW6's programs at other tiles. Its logic loads ROMs whole, so no run limit
+fw7)      layout="--layout fw7"; bank2=D0X19Y29; bank2_in=fw7/bram/D0X19Y29.BEL.BRAM
+          bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
+          bank1=D0X19Y25; bank1_in=fw7/bram/D0X19Y25.BEL.BRAM; bank1_psm=stage0/sd-recover-fw5-0918.psm
+          bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
+          base=fw7.bin; stock=; s1fw=fw5 ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
 esac
 

@@ -65,6 +65,18 @@ equivalent to the build of 2026-11-30 with that one clock enable gated.
 `PATCHES=0` leaves it out. The FW6 mod has a version of its own,
 `stage1/VERSION.fw6`.
 
+FW7 ([../fw7](../fw7/README.md)) is the same again, proven against the
+bitstream in EZ Flash's updater:
+
+```bash
+make stage0-fw7 BUILD_HOST=<build host>   # Update-fw7-ise.gb, labeled To FW7-MOD 1.0
+```
+
+Six of its 2,316 flip-flops are left to ISE, the constraints are FW6's, and
+timing is met with the placer's default. Its loader has EZ Flash's fix
+([fw7.md](../docs/fw7.md#the-rom-load)), so there is no change of ours in the logic.
+Its version is in `stage1/VERSION.fw7`.
+
 ## What it takes
 
 **Register placement.** Without it the design does not fit: stock FW4
@@ -195,8 +207,8 @@ source: 1.04e on FW4, 1.05e-0918 on FW5.
 | File | What |
 |---|---|
 | `s3prims_ise.v` | the primitives over UNISIM, for XST |
-| `fw4.ucf`, `fw5-0918.ucf`, `fw6.ucf` | the hand-written constraints |
-| `fw4.place`, `fw5-0918.place`, `fw6.place` | each flip-flop's and LUT RAM's stock cell (`mkise.py --derive-place`) |
-| `fw4.unplace`, `fw5-0918.unplace`, `fw6.unplace` | flip-flops left to ISE |
+| `fw4.ucf`, `fw5-0918.ucf`, `fw6.ucf`, `fw7.ucf` | the hand-written constraints |
+| `fw4.place`, `fw5-0918.place`, `fw6.place`, `fw7.place` | each flip-flop's and LUT RAM's stock cell (`mkise.py --derive-place`) |
+| `fw4.unplace`, `fw5-0918.unplace`, `fw6.unplace`, `fw7.unplace` | flip-flops left to ISE |
 | `fw5-0918.map`, `fw6.map` | map options FW5 and FW6 need (the placer cost table) |
 | `xc3s200a-slices.txt` | every slice site per CLB tile (`xdl -report`), for the placement |

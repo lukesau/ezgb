@@ -2,7 +2,7 @@
 # Build stage0 from the readable Verilog with stage1 in it, prove it, and
 # wrap it in an updater: one step.
 #
-#   BUILD_HOST=<host> stage0/tools/build-stage0.sh fw4|fw5-0918|fw6 [LABEL OUT.gb]
+#   BUILD_HOST=<host> stage0/tools/build-stage0.sh fw4|fw5-0918|fw6|fw7 [LABEL OUT.gb]
 #
 # STAGE1=ours (default) or stock picks stage1 as build-stage1-updater.sh
 # does; PATCHES=0 leaves the PicoBlaze programs stock, and FW6's logic:
@@ -25,7 +25,7 @@
 # without the official updater.
 # Work in fpga/ise/<fw>-<stage1>[-nopatch]/ (ignored).
 set -e
-fw=${1:?usage: build-stage0.sh fw4|fw5-0918|fw6 [LABEL OUT.gb]}; label=$2; out=$3
+fw=${1:?usage: build-stage0.sh fw4|fw5-0918|fw6|fw7 [LABEL OUT.gb]}; label=$2; out=$3
 host=${BUILD_HOST:?set BUILD_HOST to the build host}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 stage1=${STAGE1:-ours}; patches=${PATCHES:-1}; prove=${PROVE:-1}; hold=
@@ -50,6 +50,13 @@ fw6)      stock_updater=; exp=fw6-1130
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
           # our fix for FW6's ROM load fault, in the logic (stage0/docs/fw6.md)
           [ "$patches" = 0 ] || hold=--page-hold ;;
+# FW7: FW6's programs and stage1 at other tiles; its loader has EZ Flash's fix
+fw7)      stock_updater=$repo/tools/ezflashjr/official/2026-12-16_FW7/Update_FW7_20261216.gb; exp=fw7
+          layout="--layout fw7"; decomp=fw5; blocks=
+          bank2=D0X19Y29; bank2_psm=fw6/picoblaze/bank2.psm; bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
+          bank1=D0X19Y25; bank1_psm=fw6/picoblaze/bank1.psm
+          bank1_patch=$repo/stage0/sd-recover-fw5-0918.psm
+          bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377" ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
 esac
 db=${S3DB:-$repo/fpga/db/spartan3.zstd}
