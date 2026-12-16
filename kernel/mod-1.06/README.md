@@ -91,7 +91,7 @@ under the site.
 | The recent play list is `/SAVER/RecentlyPlay_gb.txt` | `source/Bank_fun.c` |
 | The recent list opens five times faster and B goes back to the folder's list as it was | `source/Bank_fun.c`, `source/list12.c`, `source/sdlist.c`, `source/fill_fast.c`, `source/UI.c` |
 | A folder is read once and sorted by pointers: 300 games in 6 s, where it was 23 and 1.06e takes 19 | `source/browser.c`, `source/ff.c` |
-| The cursor, scrolling, the tabs and all text draw faster ([below](#the-cursor-scrolling-and-the-tabs-2026-12-16)) | `source/rows.c`, `source/list8.c`, `source/list12.c`, `source/font12.c`, `source/drawing.s`, `source/vram_put.s`, `source/modmisc.c`, `source/RTC.c`, `source/setpage.c`, `source/textview.c`, `source/Bank_fun.c`, `makefile` |
+| The cursor, scrolling, the tabs and all text draw faster ([below](#the-cursor-scrolling-and-the-tabs-2026-12-16)) | `source/rows.c`, `source/list8.c`, `source/list12.c`, `source/font12.c`, `source/drawing.s`, `source/vram_put.s`, `source/modmisc.c`, `source/RTC.c`, `source/setpage.c`, `source/textview.c`, `source/Bank_fun.c`, `source/rect.c`, `source/fill_fast.c`, `makefile` |
 | A sector read from the card is copied with `memcpy`, not `get_data`, which waits for the LCD before every byte | `source/SD_operate.c` |
 | FatFs's `mem_cpy` took an 8-bit count, so a read or write of 256 bytes or more within a sector moved only the rest of the count by 256 | `source/ff_1.c`, `source/ff_2.c` |
 | The Chinese build's folder records are 31 to a save RAM bank: 32 ran 96 bytes past it, and every 32nd file showed a wrong size | `source/main.h`, `source/msgbox.c` |
@@ -137,9 +137,11 @@ gives `$FF`: a streak in a tile that stays until the tile is drawn again
 before each wait to the last access after it: the four pixel modes, the
 pixel read and the character writer. The makefile links it ahead of the
 library, so the library's copy is not used. `fill_fast_rect` had the same
-race in C; its tile write is now `vram_put2` (`source/vram_put.s`), which
+race in C; its tile write became `vram_put2` (`source/vram_put.s`), which
 does the wait and both writes with interrupts off, seven cycles from the
-sample to the last write.
+sample to the last write. Since 2026-12-16 `box`, `line` and
+`fill_fast_rect` draw through `rect_put` (`source/rect.c`), which writes in
+batches from the start of mode 0.
 
 The released 1.06e closes the race another way: interrupts off around each
 character in `Draw_Text` and around the fill's writes, and dialogs drawn
@@ -1251,10 +1253,12 @@ screen to the last, in a folder of 80:
 | Cursor down a row, 12px | 28 ms | 102 ms | 27 ms |
 | List scrolls a row, 8px | 172 ms | 211 ms | 84 ms |
 | List scrolls a row, 12px | 198 ms | 229 ms | 129 ms |
-| SD to SET, 8px | 195 ms | 567 ms | 175 ms |
-| SD to SET, 12px | 313 ms | 843 ms | 368 ms |
-| SET to HELP, 8px | 220 ms | 392 ms | 96 ms |
-| SET to HELP, 12px | 419 ms | 558 ms | 251 ms |
+| SD to SET, 8px | 195 ms | 570 ms | 177 ms |
+| SD to SET, 12px | 312 ms | 819 ms | 329 ms |
+| SET to HELP, 8px | 220 ms | 392 ms | 83 ms |
+| SET to HELP, 12px | 419 ms | 558 ms | 214 ms |
+| HELP to SD, 8px | 63 ms | 85 ms | 51 ms |
+| HELP to SD, 12px | 91 ms | 127 ms | 77 ms |
 
 - **The cursor recolors rows.** Both rows were drawn from their names.
   `row_recolor` (`source/rows.c`) changes the colors of what is on the
@@ -1270,13 +1274,21 @@ screen to the last, in a folder of 80:
 - **The SET tab** drew its button and AUTO SAVE's box twice, erased boxes
   on a page that was just cleared, and drew the 12px clock as eleven
   fields. The clock's line is one now (`font12_at`).
+- **Boxes, frames and lines** go through `rect_put` (`source/rect.c`): up to
+  eight rows of a tile or six tiles of a row an HBlank, where GBDK's `box`
+  and `line` waited for each byte pair and the edges of `fill_fast_rect` for
+  each pixel. The saves menu is done 408 ms after the press in 8px, where
+  mod 1.2 took 769.
+- **A 12px tile column takes two batches**, not three, and the letters are
+  placed by `put_run` (`source/font12.c`), not the compiler's loop.
 
 The widths of 12px text are right now. SDCC compiled `font12_end` to read
 the wrong character for the last letter, so centered text and the position
 counter were up to a few pixels off.
 
 Checked in SameBoy: every screen of the list and the SET tab against the
-build before, in four fonts and four themes on both models; 288 held
+build before, in four fonts and four themes on both models, and the options,
+saves and fast launch dialogs in three of each; 288 held
 scrolls against the same page drawn again; and no access to VRAM while the
 LCD had it. Not run on a cart.
 

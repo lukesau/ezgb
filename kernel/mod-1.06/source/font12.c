@@ -59,7 +59,7 @@ extern UINT8 icons_dv;			/* the theme is DV (ezcfg.c) */
 #define MAX_TILES 20
 #define MAX_GLYPHS FONT12_MAX
 
-static void blit_cols(const u8 *src, u16 addr, u8 n, u8 xm, u8 cnt) __naked __sdcccall(0);
+static void blit_cols(u8 *src, u16 addr, u8 n, u8 xm, u8 cnt) __naked __sdcccall(0);
 static void blit_colA(const u8 *src, u16 addr, u8 n, u8 xm) __naked __sdcccall(0);
 static void blit_colB(const u8 *src, u16 addr, u8 n, u8 xm) __naked __sdcccall(0);
 static void fill0(u8 *p, u8 n4) __naked __sdcccall(0);
@@ -73,6 +73,8 @@ static void cell_or5(const u8 *g, u8 *buf) __naked __sdcccall(0);
 static void cell_or6(const u8 *g, u8 *buf) __naked __sdcccall(0);
 static void cell_or7(const u8 *g, u8 *buf) __naked __sdcccall(0);
 static void flush_rmw(const u8 *buf, u16 addr, u8 n, u8 nt, u8 kf, u8 kl, u8 ink, u8 paper, const u8 *m);
+
+static u8 put_run(const u8 *xs, const u8 *gs, u8 cnt, const u8 *font, u8 *buf, u8 t0) __naked __sdcccall(0);
 
 static u8 glyph_index(u8 c)
 {
@@ -205,8 +207,18 @@ static void render(const u8 *xs, const u8 *gs, u8 cnt, u8 x0, u8 y, u8 colors, u
 	   background color, as its name is. */
 	blue = (u8)(acc_idx == 1 && colors == 0x0C && x0 == 0 && nt >= 2 && cnt && gs[0] >= STAR);
 	for (i = 0; i < cnt; i++) {
-		x = *xs++;
-		c = *gs++;
+		x = *xs;
+		c = *gs;
+		if (c < STAR) {
+			/* letters, up to the next picture */
+			c = put_run(xs, gs, (u8)(cnt - i), F, buf, t0);
+			xs += c;
+			gs += c;
+			i += (u8)(c - 1);
+			continue;
+		}
+		xs++;
+		gs++;
 		/* the slim set's icons are DV's: with any other theme it has the mod font's */
 		g = ((c >= STAR && !icons_dv) ? Font12 : F) + (u16)c * GLYPH;
 		p = buf + (u8)((u8)((x >> 3) - t0) * ROW_H);
@@ -413,6 +425,114 @@ static void cell_or7(const u8 *g, u8 *buf) __naked __sdcccall(0) {
     __endasm;
 }
 
+/* The letters xs[], gs[] into the row buffer, from the first up to cnt of
+   them or to one that is a picture (95 on, which can come from another
+   set): returns how many. render's loop without the compiler's multiplies
+   and its switch, which were as long as the drawing.
+   Frame (sdcccall 0): +2 xs  +4 gs  +6 cnt  +7 font  +9 buf  +11 t0; +2,
+   +4 and +6 are counted there. The count comes back in E, sdcccall 0's
+   register for it. */
+static u8 put_run(const u8 *xs, const u8 *gs, u8 cnt, const u8 *font, u8 *buf, u8 t0) __naked __sdcccall(0) {
+    (void)xs; (void)gs; (void)cnt; (void)font; (void)buf; (void)t0;
+    __asm
+	ldhl	sp, #6
+	ld	b, (hl)			; b: what the count was
+	push	bc
+put_next:
+	ldhl	sp, #6			; the glyph
+	ld	a, (hl+)
+	ld	d, (hl)
+	ld	e, a
+	ld	a, (de)
+	cp	#95
+	jr	nc, put_done
+	inc	de
+	ld	(hl), d
+	dec	hl
+	ld	(hl), e
+	ld	l, a			; its 24 bytes
+	ld	h, #0
+	add	hl, hl
+	add	hl, hl
+	add	hl, hl
+	ld	e, l
+	ld	d, h
+	add	hl, hl
+	add	hl, de
+	ld	e, l
+	ld	d, h
+	ldhl	sp, #9
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	add	hl, de
+	ld	c, l
+	ld	b, h			; bc: the glyph
+	ldhl	sp, #4			; its x
+	ld	a, (hl+)
+	ld	d, (hl)
+	ld	e, a
+	ld	a, (de)
+	inc	de
+	ld	(hl), d
+	dec	hl
+	ld	(hl), e
+	ld	e, a
+	and	#7
+	add	a
+	ld	d, a			; the shift, as a table offset
+	ld	a, e
+	rrca
+	rrca
+	rrca
+	and	#31
+	ldhl	sp, #13
+	sub	(hl)
+	ld	e, a			; tile columns from the buffer, 12 bytes each
+	add	a
+	add	e
+	add	a
+	add	a
+	ldhl	sp, #11
+	add	(hl)
+	ld	e, a
+	inc	hl
+	ld	a, (hl)
+	adc	#0
+	ld	l, e
+	ld	h, a
+	push	hl			; cell_or*(glyph, buffer)
+	push	bc
+	ld	hl, #put_back
+	push	hl
+	ld	a, d
+	add	#<put_tbl
+	ld	l, a
+	ld	a, #>put_tbl
+	adc	#0
+	ld	h, a
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	jp	(hl)
+put_back:
+	add	sp, #4
+	ldhl	sp, #8
+	dec	(hl)
+	jr	nz, put_next
+put_done:
+	pop	bc
+	ldhl	sp, #6
+	ld	a, b
+	sub	(hl)
+	ld	e, a
+	ret
+put_tbl:
+	.dw	_cell_or0, _cell_or1, _cell_or2, _cell_or3
+	.dw	_cell_or4, _cell_or5, _cell_or6, _cell_or7
+    __endasm;
+}
+
 /* One row of the generic flush: both plane bytes at addr become
  * (old & keep) | v, with interrupts off around the STAT wait
  * and the four accesses (13 M-cycles after the check passes, under the
@@ -481,11 +601,123 @@ vram_rmw2_wait:
  * and there the next mode 3 is at most about a line away. Rows within a batch
  * never cross a tile (a row starts on tile row 0 or 4 and n is 12 or 8), so
  * the tile-boundary step is taken between batches only.
+ *
+ * That is the way for a row cut at the foot of the screen (n 8). A whole row
+ * takes two batches of six a column, not three of four: the highlight is
+ * inverted in the buffer first, and the step to the next tile is an add
+ * between two rows of a batch (vram_put.s has the wait).
  * Frame (sdcccall 0): +2 src  +4 addr  +6 n  +7 xm  +8 cnt, which is
  * counted down there. */
-static void blit_cols(const u8 *src, u16 addr, u8 n, u8 xm, u8 cnt) __naked __sdcccall(0) {
+static void blit_cols(u8 *src, u16 addr, u8 n, u8 xm, u8 cnt) __naked __sdcccall(0) {
     (void)src; (void)addr; (void)n; (void)xm; (void)cnt;
     __asm
+	.globl	.mode0_start
+	ldhl	sp, #6
+	ld	a, (hl)
+	cp	#12
+	jp	nz, blit_cols_cut
+	inc	hl
+	ld	a, (hl+)
+	or	a
+	jr	z, blit_full
+	ld	b, (hl)			; a highlighted row: its bits the other way
+	ldhl	sp, #2
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+blit_inv:
+	.rept	12
+	ld	a, (hl)
+	cpl
+	ld	(hl+), a
+	.endm
+	dec	b
+	jr	nz, blit_inv
+blit_full:
+	ldhl	sp, #2
+	ld	a, (hl+)
+	ld	e, a
+	ld	a, (hl+)
+	ld	d, a
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	ld	bc, #0x0130		; from a tile's end to the one under it
+	and	#8
+	jr	nz, blit_low
+blit_high:				; tile rows 0 to 7, then 0 to 3
+	call	.mode0_start
+	.rept	6
+	ld	a, (de)
+	inc	de
+	ld	(hl+), a
+	ld	(hl+), a
+	.endm
+	ei
+	call	.mode0_start
+	.rept	2
+	ld	a, (de)
+	inc	de
+	ld	(hl+), a
+	ld	(hl+), a
+	.endm
+	add	hl, bc
+	.rept	4
+	ld	a, (de)
+	inc	de
+	ld	(hl+), a
+	ld	(hl+), a
+	.endm
+	ei
+	ld	a, l			; the next column: $138 back
+	add	#0xC8
+	ld	l, a
+	ld	a, h
+	adc	#0xFE
+	ld	h, a
+	push	hl
+	ldhl	sp, #10
+	dec	(hl)
+	pop	hl
+	jr	nz, blit_high
+	ret
+blit_low:				; tile rows 4 to 7, then 0 to 7
+	call	.mode0_start
+	.rept	4
+	ld	a, (de)
+	inc	de
+	ld	(hl+), a
+	ld	(hl+), a
+	.endm
+	add	hl, bc
+	.rept	2
+	ld	a, (de)
+	inc	de
+	ld	(hl+), a
+	ld	(hl+), a
+	.endm
+	ei
+	call	.mode0_start
+	.rept	6
+	ld	a, (de)
+	inc	de
+	ld	(hl+), a
+	ld	(hl+), a
+	.endm
+	ei
+	ld	a, l
+	add	#0xC8
+	ld	l, a
+	ld	a, h
+	adc	#0xFE
+	ld	h, a
+	push	hl
+	ldhl	sp, #10
+	dec	(hl)
+	pop	hl
+	jr	nz, blit_low
+	ret
+blit_cols_cut:
 	ldhl	sp, #7
 	ld	c, (hl)
 	ldhl	sp, #4

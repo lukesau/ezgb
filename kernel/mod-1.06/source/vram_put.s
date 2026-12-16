@@ -106,6 +106,171 @@ _vram_put2::
         EI
         RET
 
+;; void gmode_on(void): the graphics canvas, if it is not on yet
+_gmode_on::
+        LD      A,(.mode)
+        CP      #.G_MODE
+        RET     Z
+        JP      .gmode
+
+;; The writes of rect.c, in batches from the start of mode 0 with interrupts
+;; off. A batch is entered part way down by pushing the address and returning
+;; to it, after the wait.
+;;
+;;   void vram_rows(UINT8 *dst, UINT8 n, UINT8 keep, UINT8 b0, UINT8 b1);
+;;
+;; n pixel rows (1 to 8, all in one tile) down from dst: the bits of keep
+;; stay, b0 and b1 go in the others of plane 0 and plane 1. Four rows a batch,
+;; or all of them when nothing is kept and the planes are the same.
+_vram_rows::
+        LDA     HL,4(SP)
+        LD      A,(HL+)
+        LD      D,A             ; rows
+        LD      A,(HL+)
+        LD      C,A             ; keep
+        LD      A,(HL+)
+        LD      B,A             ; plane 0
+        LD      E,(HL)          ; plane 1
+        LDA     HL,2(SP)
+        LD      A,(HL+)
+        LD      H,(HL)
+        LD      L,A
+        LD      A,C
+        OR      A
+        JR      NZ,1$
+        LD      A,B
+        CP      E
+        JR      NZ,1$
+        PUSH    HL
+        LD      A,#8
+        SUB     D
+        ADD     A               ; two bytes of code a row
+        ADD     #<10$
+        LD      L,A
+        LD      A,#>10$
+        ADC     #0
+        LD      H,A
+        PUSH    HL
+        LDA     HL,2(SP)
+        LD      A,(HL+)
+        LD      H,(HL)
+        LD      L,A
+        CALL    .mode0_start
+        LD      A,B
+        RET
+10$:
+        .rept   16
+        LD      (HL+),A
+        .endm
+        EI
+        POP     HL
+        RET
+1$:
+        LD      A,D
+        SUB     #4
+        JR      C,2$
+        LD      D,A             ; what is left after this batch
+        PUSH    HL
+        CALL    .mode0_start
+        JR      20$
+2$:
+        LD      A,#4
+        SUB     D
+        ADD     A
+        ADD     A
+        ADD     A               ; eight bytes of code a row
+        LD      D,#0
+        PUSH    HL
+        ADD     #<20$
+        LD      L,A
+        LD      A,#>20$
+        ADC     #0
+        LD      H,A
+        PUSH    HL
+        LDA     HL,2(SP)
+        LD      A,(HL+)
+        LD      H,(HL)
+        LD      L,A
+        CALL    .mode0_start
+        RET
+20$:
+        .rept   4
+        LD      A,(HL)
+        AND     C
+        OR      B
+        LD      (HL+),A
+        LD      A,(HL)
+        AND     C
+        OR      E
+        LD      (HL+),A
+        .endm
+        EI
+        POP     AF              ; dst
+        LD      A,D
+        OR      A
+        JR      NZ,1$
+        RET
+
+;;   void vram_span(UINT8 *dst, UINT8 n, UINT8 b0, UINT8 b1);
+;;
+;; One pixel row of n whole tiles, six a batch
+_vram_span::
+        LDA     HL,4(SP)
+        LD      A,(HL+)
+        LD      E,A
+        LD      A,(HL+)
+        LD      B,A
+        LD      C,(HL)
+        LDA     HL,2(SP)
+        LD      A,(HL+)
+        LD      H,(HL)
+        LD      L,A
+        LD      A,E
+        LD      DE,#15
+1$:
+        SUB     #6
+        JR      C,2$
+        PUSH    AF              ; what is left after this batch
+        PUSH    HL
+        CALL    .mode0_start
+        JR      10$
+2$:
+        CPL
+        INC     A
+        ADD     A
+        ADD     A               ; four bytes of code a tile
+        LD      E,A
+        XOR     A
+        PUSH    AF
+        PUSH    HL
+        LD      A,E
+        LD      E,#15
+        ADD     #<10$
+        LD      L,A
+        LD      A,#>10$
+        ADC     #0
+        LD      H,A
+        PUSH    HL
+        LDA     HL,2(SP)
+        LD      A,(HL+)
+        LD      H,(HL)
+        LD      L,A
+        CALL    .mode0_start
+        RET
+10$:
+        .rept   6
+        LD      A,B
+        LD      (HL+),A
+        LD      (HL),C
+        ADD     HL,DE
+        .endm
+        EI
+        POP     AF              ; dst
+        POP     AF
+        OR      A
+        JR      NZ,1$
+        RET
+
 ;; UINT8 draw_colors(void): the library's foreground and background color,
 ;; foreground * 4 + background. They are the library's variables and have
 ;; no C name.
