@@ -49,7 +49,7 @@ entries ([browser.md](browser.md#the-416-entry-cap)).
 | `$A300`-`$A3FE` | the last ROM's full path, NUL-terminated ([last-rom.md](last-rom.md)) | stock (`LastRomPersist`, `01:4856`) |
 | `$A400`-`$A403` | SGB BOOT: `'S'`, `'G'`, value, complement ([sgb-boot.md](sgb-boot.md)) | mod |
 | `$A404`-`$A407` | SORT BY PLAYS ([stars.md](stars.md)) | mod |
-| `$A408`-`$A40A` | the firmware mod's version: major, minor, `~(major + minor)` | our stage1, after FW6 mod 1.1 |
+| `$A408`-`$A40A` | the firmware mod's version: major, minor, `~(major + minor)`, or `major + minor` once the kernel has read it | our stage1, after FW6 mod 1.1 |
 | `$A410`-`$A411` | `"S1"`: fast launch was canceled in stage1 | our stage1 |
 | `$A412`-`$A413` | `"SB"` or `"SN"`: stage1 handled the Super Game Boy | our stage1 |
 | `$A414`-`$A41F` | theme mark and its four colors ([themes.md](themes.md#where-the-setting-lives)) | mod |
@@ -82,9 +82,11 @@ all but the version, which only the 1.06 mod reads:
   them for the jump to a game.
 - **The firmware mod's version**, such as 1, 2 for 1.2. A major of 0 is no
   version. Stage1 clears it at power-on and writes it when the kernel is
-  about to start. The kernel believes it only next to `"SB"` or `"SN"` and
-  then clears it, so it can't be left over from another firmware, and the
-  check byte rejects a faded one. The 1.06 mod kernel from 1.3 on
+  about to start. The kernel believes it only next to `"SB"` or `"SN"`, and
+  then changes the check byte to `major + minor`, so a later boot can't take
+  it for that firmware's. The check byte also rejects a faded record. Our
+  updaters accept both check bytes, show the version as the one installed
+  and clear it when the update starts. The 1.06 mod kernel from 1.3 on
   (`fw_detect`, [ezcfg.c](../kernel/mod-1.06/source/ezcfg.c)) shows it on
   the HELP tab and limits its load runs on an FW6 without one
   ([fw6.md](../stage0/docs/fw6.md#the-rom-load)). FW6 mod 1.0 and 1.1 and

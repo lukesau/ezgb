@@ -1060,8 +1060,9 @@ static void fw_detect(UINT8 ours)
 	{
 		fw_mod[0] = 0U;
 		fw_mod[1] = 0U;
+		info_put(0x408U, 0U);
 	}
-	info_put(0x408U, 0U);		/* for this boot only */
+	else info_put(0x40AU, (UINT8)~v);	/* read: good for the updater to show, but not for another boot */
 
 	hw_set_page(A000Address_read_FPGA_ver);
 	v = HW_WINDOW_REG;

@@ -66,7 +66,9 @@
  * and ~(major + minor), so the kernel can go by it. Major 0 is none: the
  * check byte is for a record that faded or was never written. Cleared at
  * every boot and written when the kernel is about to start, after "SB" or
- * "SN", without which the kernel does not believe it. FW6 mod 1.0 and 1.1
+ * "SN", without which the kernel does not believe it. The kernel then turns
+ * the check byte into major + minor, which no boot takes for a new record but
+ * the updater does, to show what is installed (stage0/updater). FW6 mod 1.0 and 1.1
  * do not write it. The 1.06 kernel takes FW6 without it for one that loses
  * bytes of a ROM (stage0/docs/fw6.md), so a build of FW6's logic as
  * received must not write it: STAGE1_CFLAGS=-DNO_FW_MARK. */
