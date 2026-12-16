@@ -92,6 +92,7 @@ under the site.
 | The recent list opens five times faster and B goes back to the folder's list as it was | `source/Bank_fun.c`, `source/list12.c`, `source/sdlist.c`, `source/fill_fast.c`, `source/UI.c` |
 | A sector read from the card is copied with `memcpy`, not `get_data`, which waits for the LCD before every byte | `source/SD_operate.c` |
 | FatFs's `mem_cpy` took an 8-bit count, so a read or write of 256 bytes or more within a sector moved only the rest of the count by 256 | `source/ff_1.c`, `source/ff_2.c` |
+| The Chinese build's folder records are 31 to a save RAM bank: 32 ran 96 bytes past it, and every 32nd file showed a wrong size | `source/main.h`, `source/msgbox.c` |
 | The file list is sorted by name and hides what is not a game | `source/browser.c`, `source/main.c`, `source/main.h`, `makefile` |
 | `/EZGB.CFG`: the clock and AUTO SAVE backed up on the card | `source/ezcfg.c`, `source/ezcfg.h`, `source/main.c`, `source/RTC.c`, `makefile` |
 | A launch jumps past the boot ROM when the console allows it; the kernel sets the palettes in CGB mode | `source/launch.s`, `source/ezcfg.c`, `source/GBcard_OP.c`, `source/main.c`, `makefile` |
@@ -208,7 +209,11 @@ name scroll use it (`name_shown` in `source/browser.c`).
 
 The keys take the last bank of the list area, so a folder holds 416 entries
 where the kernel as received held 448. A folder with more is cut at 416 and
-left in card order.
+left in card order. The Chinese build holds 403: its records have the file's
+size and are 259 bytes, so 31 fit in a bank. The kernel as received puts 32
+there, and the last one's attribute and size land in work RAM, where the
+next bank's go too, so every 32nd file showed another one's size
+(2026-12-15).
 
 A folder with more than 416 entries shows `Too many files. Showing first
 416` for two seconds.

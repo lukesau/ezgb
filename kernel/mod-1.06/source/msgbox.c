@@ -175,6 +175,13 @@ void flaunch_box(void) __banked
 	while(!(pad_take() & J_A)) wait_vbl_done();
 }
 
+/* LIST_MAX (browser.c): 13 banks of Num_perBank */
+#ifdef LANG_ZH
+#define CUT_TEXT	"Showing first 403"
+#else
+#define CUT_TEXT	"Showing first 416"
+#endif
+
 /* A folder with more entries than the list holds (browser.c): the same
    frame, nearly the screen's width, round two lines, for two seconds. */
 void cut_box(void) __banked
@@ -193,14 +200,14 @@ void cut_box(void) __banked
 	{
 		/* inside the frame: text12_center would paint the row across it */
 		font12_field(s, (UINT8)(80U - (font12_end(s, 0U) >> 1)), 54U, F12_NORMAL, 150U);
-		memcpy(s, "Showing first 416", 18U);
+		memcpy(s, CUT_TEXT, 18U);
 		font12_field(s, (UINT8)(80U - (font12_end(s, 0U) >> 1)), 68U, F12_NORMAL, 150U);
 	}
 	else
 #endif
 	{
 		Draw_Text(s, 15U, 2U, 7U);
-		memcpy(s, "Showing first 416", 18U);
+		memcpy(s, CUT_TEXT, 18U);
 		Draw_Text(s, 17U, 1U, 9U);
 	}
 	delay(2000);

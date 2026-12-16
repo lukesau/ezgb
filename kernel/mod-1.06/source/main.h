@@ -38,7 +38,11 @@ typedef INT8 BOOL;
 				   then the recent list's records (Bank_fun.c) */
 
 
+#ifdef LANG_ZH
+#define Num_perBank 31		/* mod: its record is 259 bytes, and 32 of them ran 96 bytes past the 8 KB page */
+#else
 #define Num_perBank 32
+#endif
 
 /* Rows per screen. The English build uses the 8x8 console font (16 rows), the
    zh build 12px glyphs (9 rows, see ui_zh.h). Every paging/boundary calculation
