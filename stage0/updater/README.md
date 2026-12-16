@@ -17,6 +17,11 @@ Needs SDCC 2.9.0 for the C, a current SDCC for `sdasgb` and `sdldgb`, and
 Python 3. No file of EZ Flash's: the build checks its result against [stock.sha1](../../stock.sha1).
 `stage0/tools/build-stage0.sh` wraps the bitstream it builds this way.
 
+With `--label` the C is compiled with `-DMOD`, for our firmwares: the
+updater shows the installed mod's version (`ReadModVersion` in `flash.c`)
+and clears that record when the update starts. Its C is longer than stock's,
+so the libraries move up behind it.
+
 ## What the updater is
 
 A cut-down kernel. It has the kernel's startup code and libraries, some of

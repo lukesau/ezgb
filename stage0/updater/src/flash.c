@@ -82,6 +82,53 @@ UINT8 ReadVersion (void)
 	return ((UINT8 (*)(void))0xd000)();
 }
 
+#ifdef MOD
+/* The save info page, $11, in the $A000 window, and back */
+static void MapInfoPage (void)
+{
+	SetFpga7FC0(3);
+	*(UINT8 *)0x4000 = 0x11;
+}
+
+static void UnmapInfoPage (void)
+{
+	*(UINT8 *)0x4000 = 0;
+	SetFpga7FC0(0);
+}
+
+/* The installed firmware mod's version, major and minor, which its stage1
+   leaves at $A408 with a check byte (stage1/src/hw.h PSRAM_FW_MOD):
+   ~(major + minor), or major + minor once the 1.06 mod kernel has read it
+   (ezcfg.c fw_detect). Returns 0 when there is none. */
+UINT8 ReadModVersion (UINT8 *v)
+{
+	UINT8 check;
+	UINT8 sum;
+
+	MapInfoPage();
+	v[0] = *(volatile UINT8 *)0xa408;
+	v[1] = *(volatile UINT8 *)0xa409;
+	check = *(volatile UINT8 *)0xa40a;
+	UnmapInfoPage();
+	if (!v[0])
+		return 0;
+	sum = v[0] + v[1];
+	if (check == sum)
+		return 1;
+	check = ~check;
+	return check == sum;
+}
+
+/* The firmware it describes is about to be replaced, maybe by one that
+   leaves none */
+static void ClearModVersion (void)
+{
+	MapInfoPage();
+	*(volatile UINT8 *)0xa408 = 0;
+	UnmapInfoPage();
+}
+#endif
+
 /* 00:1305 */
 void CStrCat (char *dst, const char *src)
 {
@@ -106,6 +153,9 @@ void Update (void)
 	char buf[20];
 
 	SetFpga7FD2Off();
+#ifdef MOD
+	ClearModVersion();
+#endif
 #if FW >= 5
 	gotoxy(0, 9);
 	puts("Do not touch any key when updating!!!");

@@ -19,6 +19,11 @@ void PlotGlyph12 (UINT8 ch, UINT8 x, UINT8 y) __banked;
 void SetFpga7FC0 (UINT8 v) __banked;
 void Update (void);
 void U32ToAscii_B0 (UINT32 v, char *buf, UINT8 radix);
+#ifdef MOD
+UINT8 ReadVersion (void);
+UINT8 ReadModVersion (UINT8 *v);
+void CStrCat (char *dst, const char *src);
+#endif
 
 /* 00:07bc */
 void WaitJoypadSelect (void)
@@ -194,8 +199,14 @@ void U32ToAscii_B0 (UINT32 v, char *buf, UINT8 radix)
 /* 00:0ffd */
 void main (void)
 {
+#ifdef MOD
+	char num[12];
+	char cur[32] = "Current: FW";
+	UINT8 mod[2];
+#else
 	char num[20];
 	char cur[20] = "Current ver:  ";
+#endif
 	UINT8 ver;
 
 	*(UINT8 *)0x7f00 = 0xe1;
@@ -210,10 +221,26 @@ void main (void)
 	ver = ReadVersion();
 	SetFpga7FC0(0);
 	U32ToAscii_B0(ver, num, 10);
+#ifdef MOD
+	/* "Current: FW6-MOD 1.2", or "Current: FW6" when the firmware gives no
+	   mod version */
+	CStrCat(cur, num);
+	if (ReadModVersion(mod)) {
+		CStrCat(cur, "-MOD ");
+		U32ToAscii_B0(mod[0], num, 10);
+		CStrCat(cur, num);
+		CStrCat(cur, ".");
+		U32ToAscii_B0(mod[1], num, 10);
+		CStrCat(cur, num);
+	}
+	gotoxy(0, 3);
+	puts(cur);
+#else
 	gotoxy(0, 3);
 	puts(cur);
 	gotoxy(13, 3);
 	puts(num);
+#endif
 	gotoxy(0, 5);
 	puts(LABEL);
 	gotoxy(0, 7);

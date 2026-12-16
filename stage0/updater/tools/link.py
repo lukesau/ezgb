@@ -26,8 +26,10 @@ their own here and an address each (OBJS), and the build checks that they
 tile the ROM with no gap or overlap: a link in stock's order.
 
 The program is compared with the hash in stock.sha1, so no file of EZ
-Flash's is needed. --label changes the 16-character line that names the
-version, which the check then skips.
+Flash's is needed. --label makes the updater for one of our firmwares: that
+text is the 16-character line that names the version, the C is compiled
+with -DMOD, which shows the installed mod's version, and the check is
+skipped. Its C is longer, and everything after it in bank 0 moves up.
 """
 import argparse
 import hashlib
@@ -95,6 +97,7 @@ LIBASM_CUTS = [(";; long __mullong(long a, long b)", "_LIB5B"), (";; lm_divmod(r
 
 HOME = 0x0600
 CODE0 = 0x07BC          # first byte of C in bank 0
+LIBS = 0x1C99           # FW4: the first byte after it
 UPDATE = 0x134D         # Update(): bank 0 after it moves with its length
 BANK0_END = 0x386C      # FW4: the first $FF after the libraries
 POLL_ROM, POLL_RUN = 0x4000, 0xD000
@@ -130,6 +133,10 @@ def rel_symbols(rel):
         if m:
             (refs if m[2] == "Ref" else defs).add(m[1])
     return refs, defs
+
+
+def code_size(rel):
+    return int(re.search(r"^A _CODE size ([0-9A-F]+)", open(rel).read(), re.M)[1], 16)
 
 
 def parse_ihx(path):
@@ -169,7 +176,8 @@ def rename_areas(text, areas):
 def build(fw, label=None, payload=None, outpath=None):
     fwnum, stock_label, shift, shift1, cksum = FWS[fw]
     gsinit = GSINIT + shift1
-    label = stock_label if label is None else label
+    mod = label is not None
+    label = label if mod else stock_label
     if len(label.encode("ascii")) > 16:
         sys.exit("error: the label is at most 16 characters")
     out = HERE / "build" / fw
@@ -187,6 +195,8 @@ def build(fw, label=None, payload=None, outpath=None):
         s = obj / f"{name}.s"
         if kind in (C0, LIBC):
             flags = KCFLAGS + [f"-DFW={fwnum}", f"-I{obj}", f"-I{HERE / 'src'}"] if kind == C0 else []
+            if mod and kind == C0:
+                flags.append("-DMOD")
             run([str(SDCC / "sdcc"), "-S", "-mgbz80", "--no-std-crt0", *flags, str(src), "-o", str(s)], env=env)
             text = BANKCALL.sub(r"\1\t.dw\tb\2", s.read_text())
         else:
@@ -214,6 +224,8 @@ def build(fw, label=None, payload=None, outpath=None):
         s.write_text(rename_areas(text, areas))
         run(["sdasgb", "-plosgff", f"-I{src.parent}", f"-I{KERNEL / 'gbdk'}", str(rel), str(s)])
         rels.append(rel)
+        if name == "font12" and mod:        # the last C in bank 0: the libraries follow it
+            shift = CODE0 + sum(code_size(r) for r in rels[1:]) - LIBS
         for new, addr in areas.values():
             place[new] = DROP if addr == "drop" else addr + (shift if UPDATE < addr < 0x4000 else shift1 if 0x4000 <= addr < 0x8000 else 0)
 
@@ -294,7 +306,7 @@ def build(fw, label=None, payload=None, outpath=None):
     want = dict(l.split(" *")[::-1] for l in (REPO / "stock.sha1").read_text().splitlines()).get(
         code.relative_to(REPO).as_posix())
     got = hashlib.sha1(rom).hexdigest()
-    same = "" if label != stock_label else ", same as stock" if got == want else f", DIFFERS from stock (sha1 {got})"
+    same = "" if mod else ", same as stock" if got == want else f", DIFFERS from stock (sha1 {got})"
     print(f"{code.relative_to(REPO)}: bank 0 to ${end0 - 1:04x}{same}")
     if payload:
         full = bytearray(rom)

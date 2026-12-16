@@ -69,6 +69,16 @@ protocol, handshakes included, or do not issue the write.
 The version on its screen is a fixed string, `Update to ver:4`, at `$11D2`.
 It does not read the cart's version.
 
+> **Correction (2026-12-16).** The label is fixed, but the line above it,
+> `Current ver:`, is the cart's version byte, read at `$7FC0 = 4`. Nothing
+> compares the two.
+
+Our updaters also show the installed mod, as `Current: FW6-MOD 1.2`. The
+version byte has no room for it, so it comes from the record stage1 leaves
+in the save pSRAM ([psram-map.md](../../docs/psram-map.md#marks-from-stage1)).
+A firmware that leaves none, which is every one up to FW6 mod 1.1 and
+FW4/FW5 mod 2.1, shows as `Current: FW6`.
+
 ## What a launched ROM can reach
 
 Probed on hardware with small ROMs launched from the kernel:
