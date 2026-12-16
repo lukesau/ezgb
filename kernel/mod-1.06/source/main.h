@@ -34,6 +34,8 @@ typedef INT8 BOOL;
 #define Folder_sram_bank  18
 #define Filename_sram_bank  1
 #define SAVE_info_sram_bank  17
+#define Work_sram_bank  31	/* mod: the list's sort keys while a folder is read (browser.c),
+				   then the recent list's records (Bank_fun.c) */
 
 
 #define Num_perBank 32

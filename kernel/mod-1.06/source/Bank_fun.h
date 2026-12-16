@@ -70,6 +70,7 @@ extern void  Recently_Add(TCHAR *fullpath)__banked;
 /* Called once at boot: write the record that failed last time */
 extern void  Recently_Commit(void)__banked;
 extern void  Show_recent_list(UINT8 count, UINT8 sel)__banked;
+extern void  Show_recent_move(UINT8 count, UINT8 old, UINT8 sel)__banked;	/* mod */
 extern void  Show_recent_scroll(UINT8 count, UINT8 sel, UINT16 shift)__banked;
 
 #endif

@@ -52,7 +52,7 @@ extern UINT8 Read_file_end;
 extern UINT8 readdir_fail;
 extern UINT8 readdir_stage;
 
-#define KEY_BANK	31U
+#define KEY_BANK	((UINT8)Work_sram_bank)
 #define KEY_LEN		16U
 #define LIST_MAX	((UINT16)Num_perBank * (UINT16)(KEY_BANK - Folder_sram_bank))
 #define KEYS		((UINT8 *)FlashBase_SRAM)

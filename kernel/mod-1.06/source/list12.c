@@ -449,34 +449,68 @@ void clock12(const UINT8 *t, UINT8 bcd, UINT8 hot) __banked
 /* The recent list in the 12px fonts: Show_recent_list's rows, nine of 12
    pixels from y 20, the selected one inverted. The list holds up to 14, so
    the nine are a window that follows the cursor. The records are full
-   paths in the list area's first bank; the name alone is shown. */
-void recent12_show(UINT8 count, UINT8 sel) __banked
+   paths in save RAM bank Work_sram_bank; the name alone is shown. */
+#define RECENT12_ROWS	9U
+
+static UINT8 recent_top;
+
+/* Entry i's row. clear: the row is blank already, so only the tiles the name
+   is on are drawn */
+static void recent12_row(UINT8 i, UINT8 colors, UINT8 clear)
 {
-	static UINT8 top;
 	UINT8 s[FONT12_MAX + 1U];
 	const UINT8 *p;
 	const UINT8 *nm;
-	UINT8 r;
+	UINT8 n;
+
+	HW_BANK = Work_sram_bank;
+	hw_set_page(A000Address_SRAM);
+	p = pFilename_buffer[i].filename;
+	nm = p;
+	while(*p) if(*p++ == '/') nm = p;
+	for(n = 0U; (n < (FONT12_MAX - 1U)) && nm[n]; n++) s[n] = nm[n];
+	s[n] = 0U;
+	n = 160U;
+	if(clear)
+	{
+		n = (UINT8)((font12_end(s, 0U) + 7U) & 0xF8U);
+		if(n > 160U) n = 160U;
+	}
+	font12_field(s, 0U, (UINT8)(LIST_Y + (UINT8)(i - recent_top) * ROW_PITCH), colors, n);
+}
+
+/* The whole list, on a screen DrawGB(4) has cleared */
+void recent12_show(UINT8 count, UINT8 sel) __banked
+{
 	UINT8 i;
 
-	if(sel < top) top = sel;
-	if(sel >= (UINT8)(top + 9U)) top = (UINT8)(sel - 8U);
-	if(top >= count) top = 0U;
-	HW_BANK = Folder_sram_bank;
-	hw_set_page(A000Address_SRAM);
-	for(r = 0U; r < 9U; r++)
+	if(sel < recent_top) recent_top = sel;
+	if(sel >= (UINT8)(recent_top + RECENT12_ROWS)) recent_top = (UINT8)(sel - (RECENT12_ROWS - 1U));
+	recent12_row(sel, F12_INVERSE, 0U);
+	for(i = recent_top; (i < count) && (i < (UINT8)(recent_top + RECENT12_ROWS)); i++)
+		if(i != sel) recent12_row(i, F12_NORMAL, 1U);
+}
+
+/* The cursor went from entry old to the one next to it. When that is
+   outside the window, the rows that stay are moved in VRAM, as list12_scroll
+   does. */
+void recent12_move(UINT8 count, UINT8 old, UINT8 sel) __banked
+{
+	UINT8 n = (RECENT12_ROWS - 1U) * ROW_PITCH;
+	UINT8 y;
+
+	(void)count;
+	recent12_row(old, F12_NORMAL, 0U);
+	if(sel < recent_top)
 	{
-		i = (UINT8)(top + r);
-		s[0] = 0U;
-		if(i < count)
-		{
-			p = pFilename_buffer[i].filename;
-			nm = p;
-			while(*p) if(*p++ == '/') nm = p;
-			for(i = 0U; (i < (FONT12_MAX - 1U)) && nm[i]; i++) s[i] = nm[i];
-			s[i] = 0U;
-			i = (UINT8)(top + r);
-		}
-		font12_draw(s, 0U, (UINT8)(LIST_Y + r * ROW_PITCH), (i == sel) ? F12_INVERSE : F12_NORMAL);
+		recent_top = sel;
+		for(y = (UINT8)(LIST_Y + RECENT12_ROWS * ROW_PITCH - 1U); n; n--, y--)
+			vram_copy_line(line_at(y), line_at((UINT8)(y - ROW_PITCH)));
 	}
+	else if(sel >= (UINT8)(recent_top + RECENT12_ROWS))
+	{
+		recent_top++;
+		for(y = LIST_Y; n; n--, y++) vram_copy_line(line_at(y), line_at((UINT8)(y + ROW_PITCH)));
+	}
+	recent12_row(sel, F12_INVERSE, 0U);
 }

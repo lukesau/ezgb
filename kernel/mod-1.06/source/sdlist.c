@@ -130,7 +130,8 @@ void Show_SD_list(void) __banked
 	UINT16 plen;
 	TCHAR *pext;
 	/* locals for the recently played list (START) */
-	UINT8  rn, rsel, rdiv, rkey;
+	UINT8  rn, rsel, rkey;
+	UINT8  rhold, rnext, rt;	/* mod: a held key's repeat: pressed, frames to the next step, the frame of the last */
 #ifdef LANG_ZH
 	UINT8  rtop;					/* first entry of the recent-list scroll window (9 rows on screen in zh) */
 #endif
@@ -541,8 +542,8 @@ re_showfile:
     }
     else if(keysrepeat & J_START){
 				/* Recently played: read /SAVER/RecentlyPlay_gb.txt, up/down to select, A to boot,
-				   B to go back. Recently_Load borrows the list area (bank 18+) for the records,
-				   so B must goto refind_file to re-read the directory. */
+				   B to go back. mod: the records are apart from the list (Work_sram_bank), so
+				   B draws the list again where it was, with no card read. */
 				rn = Recently_Load();
 				if(rn == 0)
 				{
@@ -555,7 +556,7 @@ re_showfile:
 #ifdef LANG_ZH
 				rtop = 0;				/* scroll window starts at entry 0 */
 #endif
-				rdiv = 0;
+				rhold = 0;
 				rshift = 0;
 
 				DrawGB(4);				/* clear the whole screen: no tab bar */
@@ -574,8 +575,8 @@ re_showfile:
 				}
 				else
 				Draw_Text(UI_RECENT_TITLE, UI_LEN(UI_RECENT_TITLE), 2, 0);	/* centred title */
-				Show_gamelist_BG();		/* bottom [B]return / [A]start */
 				Show_recent_list(rn, rsel);
+				Show_gamelist_BG();		/* bottom [B]return / [A]start */
 #endif
 
 				while(1)
@@ -585,15 +586,25 @@ re_showfile:
 #ifndef LANG_ZH
 					Show_recent_scroll(rn, rsel, rshift);
 #endif
-					if(++rdiv >= 2)			/* sample every 33ms, matching the list speed */
+					rkey = joypad();
+					/* mod: a held key waits and then steps every fourth frame. It was
+					   read every other frame and slowed down by the drawing alone. */
+					if(rkey & (J_UP | J_DOWN))
 					{
-						rdiv = 0;
-						rkey = joypad();
+						if(!rhold)
+						{
+							rhold = 1U;
+							rnext = KEY_HOLD_DELAY - 1U;
+							rt = (UINT8)sys_time;
+						}
+						else if((UINT8)((UINT8)sys_time - rt) >= rnext)
+						{
+							rnext = 4U;
+							rt = (UINT8)sys_time;
+						}
+						else rkey &= (UINT8)~(J_UP | J_DOWN);
 					}
-					else
-					{
-						rkey = 0;
-					}
+					else rhold = 0U;
 
 					if(rkey & J_UP)
 					{
@@ -609,7 +620,7 @@ re_showfile:
 							else list_zh_recent_refresh(rtop, oldsel, rsel);
 						}
 #else
-						if(rsel) { rsel--; rshift = 0; Show_recent_list(rn, rsel); }
+						if(rsel) { rsel--; rshift = 0; Show_recent_move(rn, (UINT8)(rsel + 1U), rsel); }
 #endif
 					}
 					else if(rkey & J_DOWN)
@@ -633,12 +644,12 @@ re_showfile:
 							else list_zh_recent_refresh(rtop, oldsel, rsel);
 						}
 #else
-						if(rsel + 1 < rn) { rsel++; rshift = 0; Show_recent_list(rn, rsel); }
+						if(rsel + 1 < rn) { rsel++; rshift = 0; Show_recent_move(rn, (UINT8)(rsel - 1U), rsel); }
 #endif
 					}
 					else if(rkey & J_A)
 					{
-						HW_BANK = Folder_sram_bank;
+						HW_BANK = Work_sram_bank;
 						strncpy(lfname_temp, (char*)pFilename_buffer[rsel].filename, MAX_path_len-1);
 						lfname_temp[MAX_path_len-1] = 0;
 
@@ -662,8 +673,12 @@ re_showfile:
 					}
 					else if(rkey & J_B)
 					{
-						updata = 1;
-						goto refind_file;	/* the list was overwritten: re-read the directory */
+						hw_set_page(A000Address_TF);
+#ifdef LANG_ZH
+						DrawGB(0);
+						zh_tabbar(0);
+#endif
+						goto relisted;		/* mod: the folder's list is still there */
 					}
 				}
     }

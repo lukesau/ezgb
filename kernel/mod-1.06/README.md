@@ -89,6 +89,9 @@ under the site.
 | A game's saved clock is kept | `source/Bank_fun.c` |
 | Up and down repeat after a delay | `source/main.c` |
 | The recent play list is `/SAVER/RecentlyPlay_gb.txt` | `source/Bank_fun.c` |
+| The recent list opens five times faster and B goes back to the folder's list as it was | `source/Bank_fun.c`, `source/list12.c`, `source/sdlist.c`, `source/fill_fast.c`, `source/UI.c` |
+| A sector read from the card is copied with `memcpy`, not `get_data`, which waits for the LCD before every byte | `source/SD_operate.c` |
+| FatFs's `mem_cpy` took an 8-bit count, so a read or write of 256 bytes or more within a sector moved only the rest of the count by 256 | `source/ff_1.c`, `source/ff_2.c` |
 | The file list is sorted by name and hides what is not a game | `source/browser.c`, `source/main.c`, `source/main.h`, `makefile` |
 | `/EZGB.CFG`: the clock and AUTO SAVE backed up on the card | `source/ezcfg.c`, `source/ezcfg.h`, `source/main.c`, `source/RTC.c`, `makefile` |
 | A launch jumps past the boot ROM when the console allows it; the kernel sets the palettes in CGB mode | `source/launch.s`, `source/ezcfg.c`, `source/GBcard_OP.c`, `source/main.c`, `makefile` |
@@ -1143,6 +1146,53 @@ launch not; a stamp with a bad path giving no prompt; the viewer's line
 scroll and pages, the clock prompt, the menu and the HELP tab in both
 fonts; the file unchanged with the SET tab still up, and written on
 leaving it and on a change of page. Not seen: the Chinese build.
+
+### The recent list's speed (2026-12-15)
+
+Issue 21. Timed in SameBoy with a history of 150 lines (4.7 KB) and a card
+that answers at once, from START to the last change on the screen. A real
+card adds its read time:
+
+| | 8px | 12px |
+|---|---|---|
+| The released 1.06e | 3.5 s | |
+| Mod 1.2 | 3.6 s | 3.8 s |
+| Now | 0.64 s | 0.86 s |
+
+Waiting for VBlank was not it. In both older kernels nothing showed for the
+first 2.9 s, which went to `Recently_Load`: it read the last 4 KB forward and
+for each line moved up to 14 whole paths down a row in save RAM.
+
+- **Loading.** The file is read backward from its end, a sector at a time, and
+  reading stops once 14 games are found. Each path is written once, to the row
+  it stays on. The result is the same list: checked against the old loader and
+  a model of it on 40 files (no file, no last newline, LF only, paths of 253
+  characters, sizes around 512 and 4096 bytes, files that are compacted at
+  boot).
+- **The clear.** `fill_fast_rect` sets a whole tile row in batches of 20 bytes
+  when both planes get the same value. The two rules were drawn a pixel at a
+  time with `line()`.
+- **The cursor.** A move draws the rows that changed, where it drew the whole
+  list. In the 12px fonts the rows that stay are moved in VRAM when the window
+  scrolls.
+- **A held key** waits 18 frames and then steps every fourth frame. It was read
+  every other frame with nothing but the drawing to slow it, and in the
+  Chinese build a tap of four frames moved two rows.
+- **B** draws the folder's list again with the cursor where it was. The records
+  are in save RAM bank 31, which the folder's list uses only for its sort keys,
+  so the folder is not read again.
+
+The sector copy took 8 ms a sector and takes 2, for every read of the
+card. A folder of 300 games went from 27.2 s to 24.1 s in the same setup
+(the released 1.06e, which does not sort: 20.8 s).
+
+Two faults showed up on the way. The `mem_cpy` one cut a text file's last
+part in the viewer (question marks after the first 192 bytes of a file of
+448) and dropped the names past the cut in a `/.ezgbhide` of 256 bytes or
+more. And the Chinese build's assembly had the VRAM write race still:
+`source/ui_zh_fast.s` now turns interrupts off from the wait to the write.
+
+None of this has been on a cart yet.
 
 ### What of the 0918 mod is not here
 

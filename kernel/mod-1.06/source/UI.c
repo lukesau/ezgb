@@ -112,9 +112,8 @@ void DrawGB(UINT8 page)__banked
 	else if(page==4)
 	{	/* Clear the whole screen including the tab bar (used by the recent list). */
 		fill_fast_rect(0U, 0U, 159U, 143U, 0U);
+		fill_fast_rect(0U, 8U, 159U, 9U, 3U);	/* mod: was two line() calls, a pixel at a time */
 		color(BLACK,WHITE,SOLID);
-		line(0,9,159,9);
-		line(0,8,159,8);
 	}
 #endif /* !LANG_ZH */
 }
@@ -173,8 +172,8 @@ void Show_gamelist_BG(void)__banked
 	   Note that a "white line" does not work: color() changes the global BGP while
 	   the pixels stay inked and turn black again when the palette is restored. */
 
-	line(0,130,159,130);
-	line(0,131,159,131);
+	fill_fast_rect(0U, 130U, 159U, 131U, 3U);	/* mod: was two line() calls, a pixel at a time */
+	color(BLACK,WHITE,SOLID);
 	//color(BLACK,WHITE,SOLID);
 	Draw_Text(UI_BTN_RETURN, UI_LEN(UI_BTN_RETURN), 1, 17);
 	Draw_Text(UI_BTN_START, UI_LEN(UI_BTN_START), 11, 17);						

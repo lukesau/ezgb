@@ -439,8 +439,10 @@ void Save_filename(void)__banked
    1) Buffers of f_read / f_write must not live in the 0xA000 window. While FatFs
       reads the card that window is mapped to the TF page, so 0xA000 does not hold
       SRAM data at all. Everything between SRAM and SD goes through WRAM.
-   2) The records are kept in the list area (from bank 18), shared with the
-      directory list, so returning with B must re-read the directory (refind_file).
+   2) mod: the records are in save RAM bank Work_sram_bank, which the folder's
+      list only uses while it is read and sorted, so B goes back to the list
+      that is still there. As received they were in the list area (bank 18)
+      and B had to read the folder again.
    ========================================================================== */
 
 /* Paths must live in WRAM - never use string literals!
@@ -491,34 +493,15 @@ static void recent_set_paths(void)
    first row would paint over both separator lines, so we keep row 2.
    RECENT_MAX is also the number of ring-buffer slots. */
 #define RECENT_MAX    14		/* max rows on screen (also the ring-buffer slot count) */
-#define RECENT_CHUNK  32		/* SRAM<->SD staging buffer size */
 #define RECENT_ROW_TOP 2		/* first list row (row 0 title, row 1 separators); bottom bar from y=128 */
 #define RECENT_NAME_X    1		/* column 0 is reserved for the '>' cursor */
 #define RECENT_NAME_COLS 19		/* 20 screen columns minus the cursor column */
 #define RECENT_SCROLL_DELAY 30	/* dwell loops before scrolling a long selected name (~0.5s) */
 #define RECENT_SCROLL_STEP  20	/* loops per 1-character step: larger = slower (20 ~ 333ms) */
-#define RECENT_TAIL_BYTES 4096	/* read only the last N bytes of the file (enough for ~15 records) */
+#define RECENT_TAIL_BYTES 4096	/* look no further back than the last N bytes of the file */
 #define RECENT_COMPACT_AT 8192	/* rewrite the whole file at boot once it grows this big (~400 boots) */
 #define RECENT_FLAG_ADDR 0x2FF	/* "pending write" flag in SRAM (bank 17), just before the 0x300 path area */
 #define RECENT_FLAG_MAGIC 0xA5
-
-/* Copy entry src's name over entry dst (string part only: in a 255-byte slot
-   only strlen+1 bytes matter, so copy just those - faster). Window must be SRAM. */
-static void recent_copy_str(UINT8 dst, UINT8 src)
-{
-	UINT8 *d = pFilename_buffer[dst].filename;
-	UINT8 *s = pFilename_buffer[src].filename;
-
-	while((*d++ = *s++) != 0) ;
-}
-
-/* Put a WRAM path into list entry 0 (window must be mapped to SRAM) */
-static void recent_put_str0(TCHAR *s)
-{
-	UINT8 *d = pFilename_buffer[0].filename;
-
-	while((*d++ = (UINT8)*s++) != 0) ;
-}
 
 /* Clear the "pending write" flag in SRAM (bank 17) */
 static void recent_clear_flag(void)
@@ -600,103 +583,161 @@ static UINT8 recent_append(const TCHAR *path)
 }
 
 /* ==========================================================================
-   Merge one path into the list: drop a duplicate, insert at the front, keep <= RECENT_MAX.
-   The list stays "newest first, one entry per path"; returns the new count.
+   Read records: "newest first, de-duplicated, <= RECENT_MAX" entries from the
+   last RECENT_TAIL_BYTES of the file; returns the count.
    --------------------------------------------------------------------------
-   Why insert while reading instead of filling a ring buffer first: the ring only
-   holds RECENT_MAX lines, so duplicates would shrink the visible list (measured:
-   3 duplicates among the last 14 lines left only 11 rows). A set is maintained
-   instead, so any scan length can fill RECENT_MAX entries.
+   mod: the file is read backward, a sector at a time from its end, so each
+   path is written once, to the row it stays on, and reading stops when the
+   list is full. As received it read all 4 KB forward and moved every record
+   down a row for each line, which took three seconds (issue 21).
    ========================================================================== */
-static UINT8 recent_insert(TCHAR *s, UINT8 n)
+extern UINT8 SD_buffer[0x200];
+
+#define CUR_END	255U
+
+static UINT8 recent_sum[RECENT_MAX];		/* per entry: the sum of its name's characters */
+static UINT8 recent_len[RECENT_MAX];		/* and the path's length: strings are only compared when both match */
+
+/* The path of len characters at s goes on the list's end unless it is there
+   already. Window must be SRAM. */
+static UINT8 recent_put(TCHAR *s, UINT8 len, UINT8 n)
 {
-	UINT8 i, j;
+	UINT8 i;
+	UINT8 sum = 0U;
+	const TCHAR *p;
 
-	/* Already listed: delete it (shift the rest up); it is re-inserted at the front */
-	for(i = 0; i < n; i++)
+	if(len == 0U) return n;
+	if(len > (MAX_filename_len - 1)) len = MAX_filename_len - 1;
+	p = s + len;
+	*(TCHAR *)p = 0;
+	for(i = len; i; i--)
 	{
-		if(mystrcmp((char*)pFilename_buffer[i].filename, s) == 0)
-		{
-			for(j = i; (UINT8)(j + 1) < n; j++) recent_copy_str(j, (UINT8)(j + 1));
-			n--;
-			break;
-		}
+		p--;
+		if(*p == '/') break;
+		sum += (UINT8)*p;
 	}
-
-	if(n >= RECENT_MAX) n = (UINT8)(RECENT_MAX - 1);	/* full: drop the oldest entry */
-
-	for(j = n; j > 0; j--) recent_copy_str(j, (UINT8)(j - 1));
-
-	recent_put_str0(s);
-	return (UINT8)(n + 1);
+	for(i = 0U; i < n; i++)
+		if((recent_sum[i] == sum) && (recent_len[i] == len) &&
+		   (mystrcmp((char *)pFilename_buffer[i].filename, (const char *)s) == 0)) return n;
+	recent_sum[n] = sum;
+	recent_len[n] = len;
+	strcpy((char *)pFilename_buffer[n].filename, (const char *)s);
+	return (UINT8)(n + 1U);
 }
 
-/* ==========================================================================
-   Read records: scan the file tail (<= RECENT_TAIL_BYTES) and maintain a list of
-   "newest first, de-duplicated, <= RECENT_MAX" entries; returns the count.
-   ========================================================================== */
+/* Where recent_back is: the next byte it takes is the one before scan_src,
+   the next one it stores goes before scan_dst */
+static const UINT8 *scan_src;
+static TCHAR *scan_dst;
+static UINT8 scan_n;
+
+/* Copies up to scan_n bytes backward, to a '\n', which is taken but not
+   stored, as any '\r' is (CRLF is tolerated). 1 when it stopped at one, 0
+   when the count ran out; scan_n is then what is left of it. */
+static UINT8 recent_back(void) __naked
+{
+	__asm
+	ld	hl, #_scan_dst
+	ld	a, (hl+)
+	ld	e, a
+	ld	d, (hl)
+	ld	a, (_scan_n)
+	ld	c, a
+	ld	hl, #_scan_src
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	dec	hl
+	ld	b, #0
+1$:
+	ld	a, (hl-)
+	cp	a, #10
+	jr	z, 3$
+	cp	a, #13
+	jr	z, 2$
+	dec	de
+	ld	(de), a
+2$:
+	dec	c
+	jr	nz, 1$
+	jr	4$
+3$:
+	dec	c
+	inc	b
+4$:
+	inc	hl
+	ld	a, l
+	ld	(_scan_src), a
+	ld	a, h
+	ld	(_scan_src + 1), a
+	ld	hl, #_scan_dst
+	ld	a, e
+	ld	(hl+), a
+	ld	(hl), d
+	ld	a, c
+	ld	(_scan_n), a
+	ld	a, b
+	ret
+	__endasm;
+}
+
 UINT8 Recently_Load(void)__banked
 {
 	/* No local FIL here: with _FS_TINY=0 a FIL embeds a 512-byte sector buffer,
 	   538 bytes each. The whole project shares gfil. */
-	UINT8   buf[RECENT_CHUNK];
-	TCHAR   cur[MAX_filename_len];		/* the line currently being assembled */
+	TCHAR   cur[CUR_END + 1U];			/* the line being assembled, from its end */
 	UINT16  br;
+	UINT16  k;
+	DWORD   pos;						/* the bytes from here on are done */
+	DWORD   low;						/* and those before this are not looked at */
+	DWORD   at;
 	UINT8   n = 0;						/* number of entries */
-	UINT8   len = 0;
-	UINT8   i, c;
-	UINT8   skip_head = 0;				/* when starting mid-file the first line is a fragment */
-	FRESULT res;
+	UINT8   room;
 
 	recent_set_paths();
 	hw_set_page(A000Address_TF);
 	if(f_open_bank(&gfil, recent_path, FA_READ) != FR_OK) return 0;
 
-	if(f_size(&gfil) > RECENT_TAIL_BYTES)
-	{
-		f_lseek_bank(&gfil, f_size(&gfil) - RECENT_TAIL_BYTES);
-		skip_head = 1;
-	}
+	pos = f_size(&gfil);
+	low = (pos > RECENT_TAIL_BYTES) ? pos - RECENT_TAIL_BYTES : 0UL;
+	scan_dst = cur + CUR_END;
 
-	while(1)
+	while((pos > low) && (n < RECENT_MAX))
 	{
+		at = (pos - 1UL) & ~511UL;
+		k = (UINT16)(pos - at);
 		hw_set_page(A000Address_TF);
-		res = f_read_bank(&gfil, buf, RECENT_CHUNK, &br);
-		if(res != FR_OK || br == 0) break;
+		if(f_lseek_bank(&gfil, at) != FR_OK) break;
+		if((f_read_bank(&gfil, SD_buffer, k, &br) != FR_OK) || (br != k)) break;
+		scan_src = SD_buffer + k;
+		if(at < low) k = (UINT16)(pos - low);
+		pos -= k;
 
-		HW_BANK = Folder_sram_bank;
+		HW_BANK = Work_sram_bank;
 		hw_set_page(A000Address_SRAM);
-
-		for(i = 0; i < (UINT8)br; i++)
+		while(k && (n < RECENT_MAX))
 		{
-			c = buf[i];
-
-			if(skip_head)				/* no newline seen yet: this line is a fragment */
+			if(scan_dst == cur) scan_dst++;		/* no path is this long: what does not fit is dropped */
+			room = (UINT8)(scan_dst - cur);
+			scan_n = (k < (UINT16)room) ? (UINT8)k : room;
+			k -= scan_n;
+			room = recent_back();
+			k += scan_n;
+			if(room)
 			{
-				if(c == '\n') skip_head = 0;
-				continue;
+				n = recent_put(scan_dst, (UINT8)(cur + CUR_END - scan_dst), n);
+				scan_dst = cur + CUR_END;
 			}
-			if(c == '\r') continue;			/* tolerate CRLF */
-			if(c == '\n')
-			{
-				if(len)
-				{
-					cur[len] = 0;
-					n = recent_insert(cur, n);
-					len = 0;
-				}
-				continue;
-			}
-			if(len < MAX_filename_len - 1) cur[len++] = (TCHAR)c;
 		}
 	}
 
-	if(len && !skip_head)				/* the last line may lack '\n' */
+	/* The file's first line has no '\n' before it. A line cut by the limit
+	   is a fragment, and is left out. */
+	if((pos == 0UL) && (n < RECENT_MAX))
 	{
-		cur[len] = 0;
-		HW_BANK = Folder_sram_bank;
+		HW_BANK = Work_sram_bank;
 		hw_set_page(A000Address_SRAM);
-		n = recent_insert(cur, n);
+		n = recent_put(scan_dst, (UINT8)(cur + CUR_END - scan_dst), n);
 	}
 
 	f_close_bank(&gfil);
@@ -762,7 +803,7 @@ static void recent_compact_if_needed(void)
 
 	for(i = k; i-- > 0; )					/* write backwards so the oldest ends up first */
 	{
-		HW_BANK = Folder_sram_bank;
+		HW_BANK = Work_sram_bank;
 		hw_set_page(A000Address_SRAM);
 		for(j = 0; j < MAX_path_len - 1 && pFilename_buffer[i].filename[j]; j++)
 			wbuf[j] = (TCHAR)pFilename_buffer[i].filename[j];
@@ -822,42 +863,64 @@ void Recently_Commit(void)__banked
    Names are always drawn from character 1 and truncated if needed (the selected
    row scrolls via Show_recent_scroll). The old code kept the tail (name += len-18),
    so a 20-character name lost its first 2 characters. */
-void Show_recent_list(UINT8 count, UINT8 sel)__banked
+static UINT8 *recent_name(UINT8 i)
 {
-	UINT8  i, j, len;
-	UINT8 *p;
-	TCHAR *name;
+	UINT8 *p = pFilename_buffer[i].filename;
+	TCHAR *name = my_strrchr((char*)p, '/');	/* show the file name only; the full path is too long */
+
+	return (name == NULL) ? p : (UINT8 *)(name + 1);
+}
+
+/* The records live in the A000 window, so the window must be mapped to SRAM.
+   Recently_Load leaves it on the TF page (needed for card access). */
+static void recent_map(void)
+{
+	HW_BANK = Work_sram_bank;
+	hw_set_page(A000Address_SRAM);
+}
+
+/* Entry i's name. pad: blanks to the end of the row too, for a row that is
+   not clear */
+static void recent_row(UINT8 i, UINT8 pad)
+{
+	UINT8  j;
+	const UINT8 *name = recent_name(i);
 	UINT8  line[RECENT_NAME_COLS + 1];
 
-#ifndef LANG_ZH
+	for(j = 0; j < RECENT_NAME_COLS && name[j]; j++) line[j] = name[j];
+	if(pad) while(j < RECENT_NAME_COLS) line[j++] = ' ';
+	line[j] = 0;
+	if(j) Draw_Text(line, j, RECENT_NAME_X, (UINT8)(i + RECENT_ROW_TOP));
+}
+
+/* The whole list, on a screen DrawGB(4) has cleared */
+void Show_recent_list(UINT8 count, UINT8 sel)__banked
+{
+	UINT8  i;
+
 	if(ui_font)		/* mod: the 12px recent list, list12.c */
 	{
 		recent12_show(count, sel);
 		return;
 	}
-#endif
-	HW_BANK = Folder_sram_bank;
-	/* The records live in the A000 window, so the window must be mapped to SRAM.
-	   Recently_Load leaves it on the TF page (needed for card access); setting only
-	   HW_BANK would read card data and the list would be garbage. */
-	hw_set_page(A000Address_SRAM);
+	recent_map();
+	Draw_Text(">", 1, 0, (UINT8)(sel + RECENT_ROW_TOP));
+	for(i = 0; i < count; i++) recent_row(i, 0U);
+}
 
-	for(i = 0; i < count; i++)
+/* mod: the cursor went from row old to row sel: only what differs is drawn.
+   As received the whole list was drawn again for each move. */
+void Show_recent_move(UINT8 count, UINT8 old, UINT8 sel)__banked
+{
+	if(ui_font)
 	{
-		p = pFilename_buffer[i].filename;
-
-		name = my_strrchr((char*)p, '/');	/* show the file name only; the full path is too long */
-		name = (name == NULL) ? (TCHAR*)p : name + 1;
-
-		len = (UINT8)strlen(name);
-
-		for(j = 0; j < RECENT_NAME_COLS; j++) line[j] = ' ';	/* fixed width: wipes leftovers from the previous screen */
-		for(j = 0; j < len && j < RECENT_NAME_COLS; j++) line[j] = (UINT8)name[j];
-		line[RECENT_NAME_COLS] = 0;
-
-		Draw_Text(line, RECENT_NAME_COLS, RECENT_NAME_X, (UINT8)(i + RECENT_ROW_TOP));
-		Draw_Text((sel == i) ? ">" : " ", 1, 0, (UINT8)(i + RECENT_ROW_TOP));
+		recent12_move(count, old, sel);
+		return;
 	}
+	recent_map();
+	Draw_Text(" ", 1, 0, (UINT8)(old + RECENT_ROW_TOP));
+	Draw_Text(">", 1, 0, (UINT8)(sel + RECENT_ROW_TOP));
+	if(strlen((char *)recent_name(old)) > RECENT_NAME_COLS) recent_row(old, 1U);	/* it may have scrolled */
 }
 
 /* Scroll a selected name longer than 19 columns, like Filename_loop:
@@ -877,7 +940,7 @@ void Show_recent_scroll(UINT8 count, UINT8 sel, UINT16 shift)__banked
 
 	if(sel >= count) return;
 
-	HW_BANK = Folder_sram_bank;
+	HW_BANK = Work_sram_bank;
 	hw_set_page(A000Address_SRAM);
 
 	name = my_strrchr((char*)pFilename_buffer[sel].filename, '/');

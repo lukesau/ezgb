@@ -34,6 +34,71 @@
    interrupts on, and an interrupt between them let the writes land in mode 3. */
 void vram_put2(UINT8 *dst, UINT16 planes);
 
+/* mod: a tile row of the screen (20 tiles, $140 bytes) set to v, the same in
+   both planes: 16 batches of 20 writes, each from the start of mode 0 with
+   interrupts off. A batch is 40 cycles; mode 0 and the mode 2 after it are
+   71. The wait is vram_copy_line's (vram_put.s has why a batch from line 143
+   on waits with interrupts on). A full clear takes two frames and a bit,
+   where a wait for every two bytes took twenty. */
+static void fill_row(UINT8 *dst, UINT8 v) __naked __sdcccall(0)
+{
+	(void)dst; (void)v;
+	__asm
+	ldhl	sp, #2
+	ld	a, (hl+)
+	ld	e, a
+	ld	a, (hl+)
+	ld	d, a
+	ld	c, (hl)
+	ld	h, d
+	ld	l, e
+	ld	b, #16
+1$:
+	di
+	ldh	a, (#0xff41)
+	and	#3
+	cp	#1
+	jr	nz, 3$
+	ldh	a, (#0xff44)
+	cp	#144
+	jr	c, 3$
+	cp	#152
+	jr	c, 7$
+3$:
+	ldh	a, (#0xff44)
+	cp	#143
+	jr	c, 5$
+	ei
+4$:
+	ldh	a, (#0xff44)
+	cp	#143
+	jr	c, 1$
+	cp	#145
+	jr	c, 4$
+	cp	#151
+	jr	c, 1$
+	jr	4$
+5$:
+	ldh	a, (#0xff41)
+	and	#3
+	cp	#3
+	jr	nz, 5$
+6$:
+	ldh	a, (#0xff41)
+	and	#3
+	jr	nz, 6$
+7$:
+	ld	a, c
+	.rept	20
+	ld	(hl+), a
+	.endm
+	ei
+	dec	b
+	jr	nz, 1$
+	ret
+	__endasm;
+}
+
 void fill_fast_rect(UINT8 x0, UINT8 y0, UINT8 x1, UINT8 y1, UINT8 bg) __banked
 {
 	UINT8  p0, p1;
@@ -69,6 +134,12 @@ void fill_fast_rect(UINT8 x0, UINT8 y0, UINT8 x1, UINT8 y1, UINT8 bg) __banked
 					+ ((UINT16)(y >> 3) * 0x0140U)
 					+ ((UINT16)(y & 0x07U) << 1));
 			q = (UINT8 *)(UINT16)(base + ((UINT16)a << 1));
+			if((n == 20U) && (p0 == p1) && !(y & 7U) && ((UINT8)(y1 - y) >= 7U))
+			{
+				fill_row(q, p0);		/* mod: a whole tile row at once */
+				y += 7U;
+				continue;
+			}
 			for (t = 0U; t < n; t++)
 			{
 				vram_put2(q, planes);	/* mod: waits for STAT with interrupts off */
