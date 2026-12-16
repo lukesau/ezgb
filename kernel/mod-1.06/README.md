@@ -1212,6 +1212,9 @@ list, on a card with 4 KB clusters:
 | mod 1.2 | 24.9 s | 200.9 s |
 | now | 5.9 s | 11.8 s |
 
+The emulated card answers at once, so a real one adds its read time to all
+of these.
+
 - **One read.** The folder was read twice, once for the sort's keys and
   once for the records. Now each record is stored as it is read, with its
   key, and the records are moved to their rows after the sort, each once
