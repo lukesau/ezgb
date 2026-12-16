@@ -2,6 +2,7 @@
 # Prove FW6's slice logic against its readable modules, whole.
 #
 #   stage0/tools/fw6-prove.sh [EXPORTDIR [OUT]]
+#   FW=fw7 stage0/tools/fw6-prove.sh            # FW7, the same way: stage0/fw7, then FW6's modules
 #
 # EXPORTDIR is an export-netlist.sh directory of FW6 (default fpga/fw6-1130),
 # OUT the work directory (default fpga/fw6-1130-nx). FW6 is a new place and
@@ -27,16 +28,17 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../.." && pwd)
-exp=$(cd "${1:-$top/fpga/fw6-1130}" && pwd)
-W=${2:-$top/fpga/fw6-1130-nx}
-out=$W/top; lib=$top/stage0/lib; f6=${F6:-$top/stage0/fw6}
+fw=${FW:-fw6}; n=fw6-1130; [ $fw = fw6 ] || n=$fw
+exp=$(cd "${1:-$top/fpga/$n}" && pwd)
+W=${2:-$top/fpga/$n-nx}
+out=$W/top; lib=$top/stage0/lib; f6=${F6:-$top/stage0/$fw}
 mkdir -p "$out" && cd "$top"
 python3 "$here/fw5-noedge.py" --keep-edge --other-build "$exp/design.v" "$W/design.v" > "$W/noedge.log" || { cat "$W/noedge.log"; exit 1; }
 # the names: registers for carve.py, the LUT RAM contents and the readable
 # side's registers as rename scripts. A register that leaves the slice logic
 # is a port of the carved module under its name; the readable side exposes
 # it the same way
-python3 - "$here" "$W/design.v" "$f6/fw6_logic.blk" "$out" <<'PY' || exit 1
+python3 - "$here" "$W/design.v" "$f6/${fw}_logic.blk" "$out" <<'PY' || exit 1
 import sys, re
 here, design, blk, out = sys.argv[1:5]
 sys.path.insert(0, here)
@@ -69,23 +71,28 @@ print(f'{len(names)} registers, {len(rams)} LUT RAMs, {len(ported)} register por
 PY
 python3 "$here/carve.py" "$W/design.v" "$out/all.blk" -o "$out/all_ref.v" > "$out/carve.log" 2>&1 || { cat "$out/carve.log"; exit 1; }
 rtls=''
-for m in $(sed -n 's/^\([a-z0-9_]*\) u_[a-z0-9_]* (.*/\1/p' "$f6/fw6_top.v" | grep -v '^fw6_logic$' | sort -u); do
-    r=$f6/$m.v; [ -f "$r" ] || r=$top/stage0/fw5-0918/$m.v; [ -f "$r" ] || r=$top/stage0/fw4/rtl/$m.v
-    [ -f "$r" ] || { echo "no module $m" >&2; exit 1; }
+module() {      # the first of the module folders that has it
+    for d in "$f6" "$top/stage0/fw6" "$top/stage0/fw5-0918" "$top/stage0/fw4/rtl"; do
+        [ -f "$d/$1.v" ] && { echo "$d/$1.v"; return; }
+    done
+    echo "no module $1" >&2; return 1
+}
+for m in $(sed -n 's/^\([a-z0-9_]*\) u_[a-z0-9_]* (.*/\1/p' "$f6/${fw}_top.v" | grep -v '^'$fw'_logic$' | sort -u); do
+    r=$(module "$m") || exit 1
     rtls="$rtls $r"
 done
 # FW4 modules whose constant-0 input the build wires as a constant (fw5-prove.sh's TIE)
 ties=''
 for t in sd_data_serial:gnd_i=0 sd_clock_divider:gnd_i=0 sd_fifo_filler:gnd1_i=0 sd_fifo_filler:clr_i=0; do
     m=${t%%:*}; t=${t#*:}
-    [ -f "$f6/$m.v" ] && ! grep -q "input ${t%%=*}\b" "$f6/$m.v" && continue     # FW6's module has no such input
+    grep -q "input.*\b${t%%=*}\b" "$(module "$m")" || continue       # FW6's module has no such input
     ties="$ties
 cd $m
 delete -port w:${t%%=*}
 connect -set ${t%%=*} 1'b${t#*=}
 cd .."
 done
-sed '/^module fw6_top/,$d' "$f6/fw6_top.v" > "$out/fw6_logic.v"
+sed "/^module ${fw}_top/,\$d" "$f6/${fw}_top.v" > "$out/${fw}_logic.v"
 prelude="
 read_verilog -sv $lib/s3bels.v
 read_verilog -sv $out/all_ref.v
@@ -100,13 +107,13 @@ opt_clean
 rename -top gold
 design -stash gold
 read_verilog -sv $lib/s3bels.v
-read_verilog -sv -formal $rtls $out/fw6_logic.v
-hierarchy -top fw6_logic
+read_verilog -sv -formal $rtls $out/${fw}_logic.v
+hierarchy -top ${fw}_logic
 proc$ties
-prep -flatten -top fw6_logic
+prep -flatten -top ${fw}_logic
 async2sync
 opt_clean
-cd fw6_logic
+cd ${fw}_logic
 script $out/ren_rtl.ys
 script $out/ren_gate.ys
 cd ..
@@ -126,17 +133,17 @@ yosys -q -l "$log" -p "$prelude
 equiv_simple -seq 4
 equiv_induct -seq 4
 equiv_status
-" > /dev/null 2>&1 || { echo "fw6: setup failed, see $log" >&2; grep -i '^ERROR' "$log" | head -3 >&2; exit 1; }
+" > /dev/null 2>&1 || { echo "$fw: setup failed, see $log" >&2; grep -i '^ERROR' "$log" | head -3 >&2; exit 1; }
 total=$(grep -oE 'Found [0-9]+ .equiv' "$log" | tail -1 | awk '{print $2}')
 left=$(grep -cE '^\s+Unproven' "$log" || true)
-echo "fw6: $total signals, $left left for the invariants"
+echo "$fw: $total signals, $left left for the invariants"
 if [ "$left" != 0 ]; then
     proves=$(grep -E '^\s+Unproven' "$log" | sed -E 's/.*\$[0-9]+: //; s/ \[/[/g' | awk '{printf "-prove %s %s ", $1, $2}')
     yosys -q -l "$out/rtl_inv.log" -p "$prelude
 sat -verify -tempinduct -set-assumes -seq 1 -maxsteps ${STEPS:-8} $proves equiv
-" > /dev/null 2>&1 && echo "fw6: the rest proven under the modules' invariants" || { echo "fw6: NOT proven, see $out/rtl_inv.log" >&2; exit 1; }
+" > /dev/null 2>&1 && echo "$fw: the rest proven under the modules' invariants" || { echo "$fw: NOT proven, see $out/rtl_inv.log" >&2; exit 1; }
 fi
 yosys -q -l "$out/rtl_asm.log" -p "$prelude
 chformal -assume2assert
 sat -verify -tempinduct -set-assumes -prove-asserts -seq 1 -maxsteps ${STEPS:-8} equiv
-" > /dev/null 2>&1 && echo "fw6: every invariant, env_* included, holds on the design (from reset, by induction)" || { echo "fw6: invariants NOT proven, see $out/rtl_asm.log" >&2; exit 1; }
+" > /dev/null 2>&1 && echo "$fw: every invariant, env_* included, holds on the design (from reset, by induction)" || { echo "$fw: invariants NOT proven, see $out/rtl_asm.log" >&2; exit 1; }
