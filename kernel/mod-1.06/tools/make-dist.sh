@@ -1,6 +1,6 @@
 #!/bin/sh
 # The 1.06 mod kernel's release folder: the English kernel built from
-# clean, named by version, with its checksums, a README and a zip.
+# clean, named by version, with its checksums and a README.
 #
 #   kernel/mod-1.06/tools/make-dist.sh [FIRMWARE.gb ...]
 #
@@ -8,7 +8,6 @@
 #   ezgb-k1.06-mod-<version>.dat       the kernel
 #   manifest.json                      version, commit, size and checksums
 #   README.txt                         kernel/mod-1.06/release-README.txt filled in
-#   ezgb-k1.06-mod-<version>.zip       all of the above
 # A firmware updater given on the command line is copied in under its own
 # name and listed in the manifest and the README.
 #
@@ -83,6 +82,4 @@ for k in kernels:
     print(f"{k['md5']}  {k['file']}")
 PY
 
-rm -f "$out/$name.zip"
-(cd "$out" && zip -q -X "$name.zip" *.dat README.txt manifest.json $(for f in "$@"; do basename "$f"; done))
 echo "$out"
