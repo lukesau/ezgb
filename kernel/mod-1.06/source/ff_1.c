@@ -512,7 +512,7 @@ static const BYTE ExCvt[] = _EXCVT;	/* Upper conversion table for SBCS extended 
 
 /* Copy memory to memory */
 static
-void mem_cpy (void* dst, const void* src, BYTE cnt) {
+void mem_cpy (void* dst, const void* src, UINT cnt) {	/* mod: cnt was a BYTE, which cut a partial sector of 256 bytes or more */
 	BYTE *d = (BYTE*)dst;
 	const BYTE *s = (const BYTE*)src;
 
