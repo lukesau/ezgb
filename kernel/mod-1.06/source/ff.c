@@ -1146,6 +1146,12 @@ FRESULT dir_next (	/* FR_OK(0):succeeded, FR_NO_FILE:End of table, FR_DENIED:Cou
 	if (!(i & 0xFFFF) || !dp->sect)	/* Report EOT when index has reached 65535 */
 		return FR_NO_FILE;
 
+	if ((BYTE)i & (BYTE)(SS(dp->fs) / SZ_DIRE - 1)) {	/* mod: in the same sector: just the next 32 bytes */
+		dp->index = (WORD)i;
+		dp->dir += SZ_DIRE;
+		return FR_OK;
+	}
+
 	if (!(i % (SS(dp->fs) / SZ_DIRE))) {	/* Sector changed? */
 		dp->sect++;					/* Next sector */
 
@@ -1319,6 +1325,92 @@ int cmp_lfn (			/* 1:matched, 0:not matched */
 
 
 
+/* mod: the 13 characters of the LFN entry whose first is at src, to dst: 5,
+   6 and 2 of them, with 3 and 2 bytes of other things in between. 1 when
+   they are 13, 2 when the name ends in them and filler follows, 0 when
+   something else does. */
+static BYTE lfn_13(BYTE* dst, const BYTE* src) __naked
+{
+	(void)dst; (void)src;
+	__asm
+	.macro	LFN_CHAR done
+	ld	a, (hl+)
+	ld	(de), a
+	inc	de
+	ld	c, a
+	ld	a, (hl+)
+	ld	(de), a
+	inc	de
+	or	a, c
+	jp	z, done
+	.endm
+	.macro	LFN_FILL bad
+	ld	a, (hl+)
+	and	a, (hl)
+	inc	hl
+	inc	a
+	jp	nz, bad
+	.endm
+	ld	h, b
+	ld	l, c
+	LFN_CHAR	lfn_e1
+	LFN_CHAR	lfn_e2
+	LFN_CHAR	lfn_e3
+	LFN_CHAR	lfn_e4
+	LFN_CHAR	lfn_e5
+	inc	hl
+	inc	hl
+	inc	hl
+	LFN_CHAR	lfn_e6
+	LFN_CHAR	lfn_e7
+	LFN_CHAR	lfn_e8
+	LFN_CHAR	lfn_e9
+	LFN_CHAR	lfn_e10
+	LFN_CHAR	lfn_e11
+	inc	hl
+	inc	hl
+	LFN_CHAR	lfn_e12
+	LFN_CHAR	lfn_e13
+	ld	a, #1
+	ret
+lfn_e1:
+	LFN_FILL	lfn_bad
+lfn_e2:
+	LFN_FILL	lfn_bad
+lfn_e3:
+	LFN_FILL	lfn_bad
+lfn_e4:
+	LFN_FILL	lfn_bad
+lfn_e5:
+	inc	hl
+	inc	hl
+	inc	hl
+	LFN_FILL	lfn_bad
+lfn_e6:
+	LFN_FILL	lfn_bad
+lfn_e7:
+	LFN_FILL	lfn_bad
+lfn_e8:
+	LFN_FILL	lfn_bad
+lfn_e9:
+	LFN_FILL	lfn_bad
+lfn_e10:
+	LFN_FILL	lfn_bad
+lfn_e11:
+	inc	hl
+	inc	hl
+	LFN_FILL	lfn_bad
+lfn_e12:
+	LFN_FILL	lfn_bad
+lfn_e13:
+	ld	a, #2
+	ret
+lfn_bad:
+	xor	a, a
+	ret
+	__endasm;
+}
+
 static
 int pick_lfn (			/* 1:succeeded, 0:buffer overflow or invalid LFN entry */
 	WCHAR* lfnbuf,		/* Pointer to the LFN working buffer */
@@ -1332,6 +1424,15 @@ int pick_lfn (			/* 1:succeeded, 0:buffer overflow or invalid LFN entry */
 	if (LD_WORD(dir + LDIR_FstClusLO) != 0) return 0;	/* Check LDIR_FstClusLO */
 
 	i = ((dir[LDIR_Ord] & 0x3F) - 1) * 13;	/* Offset in the LFN buffer */
+
+	/* mod: the same in assembly. The last entries of the longest names, where
+	   the buffer may run out, take the loop as received. */
+	if (i < _MAX_LFN - 13) {
+		s = lfn_13((BYTE*)(lfnbuf + i), dir + 1);
+		if (s == 0) return 0;
+		if (s == 1 && (dir[LDIR_Ord] & LLEF)) lfnbuf[i + 13] = 0;
+		return 1;
+	}
 
 	for (wc = 1, s = 0; s < 13; s++) {		/* Process all characters in the entry */
 		uc = LD_WORD(dir + LfnOfs[s]);		/* Pick an LFN character */
@@ -1721,6 +1822,45 @@ FRESULT dir_remove (	/* FR_OK:Succeeded, FR_DISK_ERR:A disk error */
 /* Get file information from directory entry                             */
 /*-----------------------------------------------------------------------*/
 #if _FS_MINIMIZE <= 1 || _FS_RPATH >= 2
+/* mod: copies characters from src to dst up to the first that is 0 or not
+   ASCII, n at most, and returns how many */
+static BYTE lfn_ascii(BYTE* dst, const WCHAR* src, BYTE n) __naked
+{
+	(void)dst; (void)src; (void)n;
+	__asm
+	ldhl	sp, #2
+	ld	a, (hl)
+	ld	h, b
+	ld	l, c
+	ld	c, a
+	ld	b, a
+1$:
+	ld	a, b
+	or	a, a
+	jr	z, 2$
+	inc	hl
+	ld	a, (hl-)
+	or	a, a
+	jr	nz, 2$
+	ld	a, (hl+)
+	inc	hl
+	or	a, a
+	jr	z, 2$
+	bit	7, a
+	jr	nz, 2$
+	ld	(de), a
+	inc	de
+	dec	b
+	jr	1$
+2$:
+	ld	a, c
+	sub	a, b
+	pop	hl
+	inc	sp
+	jp	(hl)
+	__endasm;
+}
+
 static
 void get_fileinfo (		/* No return code */
 	DIR* dp,			/* Pointer to the directory object */
@@ -1767,6 +1907,12 @@ void get_fileinfo (		/* No return code */
 		i = 0; p = fno->lfname;
 		if (dp->sect && fno->lfsize && dp->lfn_idx != 0xFFFF) {	/* Get LFN if available */
 			lfn = dp->lfn;
+#if !_LFN_UNICODE
+			/* mod: what is ASCII at the start needs no conversion, and no
+			   call to another bank. The loop below takes the rest. */
+			i = lfn_ascii((BYTE*)p, lfn, (BYTE)(fno->lfsize - 1));
+			lfn += i;
+#endif
 			while ((w = *lfn++) != 0) {		/* Get an LFN character */
 #if !_LFN_UNICODE
 				w = ff_convert(w, 0);		/* Unicode -> OEM */

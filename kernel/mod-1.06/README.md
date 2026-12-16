@@ -90,6 +90,7 @@ under the site.
 | Up and down repeat after a delay | `source/main.c` |
 | The recent play list is `/SAVER/RecentlyPlay_gb.txt` | `source/Bank_fun.c` |
 | The recent list opens five times faster and B goes back to the folder's list as it was | `source/Bank_fun.c`, `source/list12.c`, `source/sdlist.c`, `source/fill_fast.c`, `source/UI.c` |
+| A folder is read once and sorted by pointers: 300 games in 6 s, where it was 23 and 1.06e takes 19 | `source/browser.c`, `source/ff.c` |
 | A sector read from the card is copied with `memcpy`, not `get_data`, which waits for the LCD before every byte | `source/SD_operate.c` |
 | FatFs's `mem_cpy` took an 8-bit count, so a read or write of 256 bytes or more within a sector moved only the rest of the count by 256 | `source/ff_1.c`, `source/ff_2.c` |
 | The Chinese build's folder records are 31 to a save RAM bank: 32 ran 96 bytes past it, and every 32nd file showed a wrong size | `source/main.h`, `source/msgbox.c` |
@@ -182,12 +183,9 @@ The first of the 0918 mod's features here
 bank 0 has no room: for the same reason `Filename_loop`, the 8px list's
 name scroll, is in `source/list8.c` (bank 4).
 
-Folders come first, then files, each by name without regard to case. No
-record is moved: the folder is read once to make a 16-byte key per entry in
-save RAM bank 31, the keys are heapsorted, and a second read writes each
-record straight to its row. Names with the same first 13 characters are
-then put in order by their whole names
-([2026-11-26](#the-list-the-saves-and-names-that-scroll-2026-11-26)).
+Folders come first, then files, each by name without regard to case. How
+the folder is read and sorted changed on 2026-12-15
+([below](#a-folders-speed-2026-12-15)).
 
 Not listed, file or folder: a name that starts with `.` or `_`; one that
 ends in `.gba`, `.nds`, `.sav`, `.esv` or `.dat`; `EZGB.CFG`, `FLAUNCH.CFG`
@@ -1045,7 +1043,7 @@ More of the audit against the 0918 mod.
 
 **The list**
 
-- **Sort.** The keys hold 13 characters of a name (12 with SORT BY PLAYS),
+- **Sort** (replaced [2026-12-15](#a-folders-speed-2026-12-15)). The keys hold 13 characters of a name (12 with SORT BY PLAYS),
   so `Legend of Zelda, The - Oracle of Ages` and `... Oracle of Seasons`
   had the same key and stayed in card order. After the records are
   written, each run of rows with the same key is put in order by the whole
@@ -1198,6 +1196,41 @@ more. And the Chinese build's assembly had the VRAM write race still:
 `source/ui_zh_fast.s` now turns interrupts off from the wait to the write.
 
 None of this has been on a cart yet.
+
+### A folder's speed (2026-12-15)
+
+Entering a folder of 300 games, timed in SameBoy from the press of A to the
+list, on a card with 4 KB clusters:
+
+| Kernel | Names as a ROM set has them | Names that start the same |
+|---|---|---|
+| 1.06e as released | 18.5 s | 24.0 s |
+| mod 1.2 | 24.9 s | 200.9 s |
+| now | 5.9 s | 11.8 s |
+
+- **One read.** The folder was read twice, once for the sort's keys and
+  once for the records. Now each record is stored as it is read, with its
+  key, and the records are moved to their rows after the sort, each once
+  (`recs_place`). Only a name's length is copied, where `strncpy` filled
+  the 254 bytes.
+- **The sort** moves 2-byte pointers where it moved 16-byte keys.
+- **Names that start the same** were put in order by swapping whole
+  records, one place at a time. Now a run of equal keys gets new keys from
+  the next 16 characters and is sorted again, until the names differ
+  (`ties_fix`).
+- **FatFs.** A long name's characters were looked up in the code page
+  table one at a time, each a call to another bank. ASCII needs none of it
+  and is copied in assembly, as is the name out of the directory entry
+  (`lfn_13` and `lfn_ascii`, `ff.c`). `dir_next` has a short path for the
+  next entry in the same sector.
+
+A folder cut at the cap now shows its stars when it is first listed, not
+only after Star or Unstar.
+
+Checked in SameBoy against mod 1.2, record by record in save RAM: folders of
+2 to 450 entries, on the DMG and color models and in the Chinese build,
+with names of one character to over 230, the same 225 characters at the
+start, accented letters, stars and SORT BY PLAYS. Not run on a cart.
 
 ### What of the 0918 mod is not here
 

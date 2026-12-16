@@ -5,29 +5,24 @@
    it, folders first. Here it also sorts by name and hides what is not a
    game (docs/browser.md has the 0918 mod's version of both).
 
-   Sorting 254-byte records in banked save RAM would take minutes, so the
-   folder is read twice and no record is ever moved:
+   The folder is read once:
 
-     1. every shown entry gets a 16-byte key in save RAM bank KEY_BANK:
-        a class byte (0 folder, 1 file), 13 upper-cased name characters
-        and the entry's number in card order
-     2. the keys are heapsorted
-     3. the rank table (after the keys in the same bank) gets, for each
-        number in card order, its row in the sorted list
-     4. the folder is read again and each record is written straight to
-        its row
-
-   Names with the same first 13 characters (12 with SORT BY PLAYS) are
-   then put in order by their whole names, case aside, by swapping their
-   records (ties_fix): there are few of them and they are next to each
-   other.
+     1. every shown entry's record goes to the next free row, in card order,
+        and gets a 16-byte key in save RAM bank KEY_BANK: a class byte (0
+        folder, 1 starred, 2 file) and 15 upper-cased name characters (14
+        with SORT BY PLAYS, after the count)
+     2. a table of pointers to the keys, after them in the bank, is heapsorted
+     3. each run of equal keys is sorted again by the next 16 characters of
+        its names, and so on until the names differ or end (ties_fix)
+     4. the records are moved to their rows, each straight to where it goes
+        (recs_place)
 
    After a star or an unstar nothing is read from the card: the keys are
-   made again from the records, sorted, and each record that has a new row
-   is moved to it (list_resort).
+   made again from the records, and 2 to 4 done again (list_resort).
 
    The list is banks Folder_sram_bank to KEY_BANK - 1 of save RAM, 32 records
-   a bank, so it holds 416 entries where the kernel as received held 448.
+   a bank (31 in the Chinese build), so it holds 416 entries (403) where the
+   kernel as received held 448.
    A folder with more is cut there and left in card order: a sorted pick of
    whatever came first on the card would look complete when it is not.
    ========================================================================== */
@@ -56,10 +51,9 @@ extern UINT8 readdir_stage;
 #define KEY_LEN		16U
 #define LIST_MAX	((UINT16)Num_perBank * (UINT16)(KEY_BANK - Folder_sram_bank))
 #define KEYS		((UINT8 *)FlashBase_SRAM)
-#define RANKS		((UINT16 *)(FlashBase_SRAM + LIST_MAX * KEY_LEN))
+#define ORDER		((UINT8 **)(FlashBase_SRAM + LIST_MAX * KEY_LEN))	/* the keys in order, by address */
 
 static UINT8 key_a[KEY_LEN];
-static UINT8 key_b[KEY_LEN];
 
 /* The name the list shows for the entry in fileinfo */
 static char *entry_name(void)
@@ -272,70 +266,104 @@ static UINT8 plays_mode;		/* plays_active() for this listing */
 /* The class byte is 0 for a folder, 1 for a starred file and 2 for any
    other file, so stars come right after the folders. With SORT BY PLAYS
    the next byte is 255 less the launches, most played first, and the name
-   starts a byte later (docs/stars.md). */
-static void key_store(UINT16 n, UINT8 cls, const char *fn)
+   starts a byte later (docs/stars.md). Returns the fattrib of the record. */
+static UINT8 key_store(UINT16 n, UINT8 cls, const char *fn)
 {
 	UINT8 i = 1U;
 	UINT8 c;
-	UINT8 *k;
 	UINT8 launches;
+	UINT8 attr = (cls == 2U) ? AM_DIR : 0x20U;
 
 	key_a[0] = (cls == 2U) ? 0U : 2U;
 	if((cls != 2U) && plays_mode)
 	{
-		if(plays_lookup((const UINT8 *)fn, &launches) & 1U) key_a[0] = 1U;
+		if(plays_lookup((const UINT8 *)fn, &launches) & 1U)
+		{
+			key_a[0] = 1U;
+			attr = FATTR_STARRED;
+		}
 		if(plays_mode & 2U)
 		{
 			key_a[1] = (UINT8)(255U - launches);
 			i = 2U;
 		}
 	}
-	for(; i < 14U; i++)
+	for(; i < KEY_LEN; i++)
 	{
 		c = (UINT8)*fn;
 		if(c) fn++;
 		key_a[i] = up(c);
 	}
-	key_a[14] = (UINT8)(n >> 8);
-	key_a[15] = (UINT8)n;
 
 	keys_page();
-	k = KEYS + n * KEY_LEN;
-	memcpy(k, key_a, KEY_LEN);
+	memcpy(KEYS + n * KEY_LEN, key_a, KEY_LEN);
+	return attr;
 }
 
-/* Heapsort. The entry's number is the last two bytes of the key, high byte
-   first, so comparing all 16 bytes orders equal names by card order. */
+/* 1 when key a comes before key b. Entry n's key is the nth, so keys that are
+   the same go by their addresses, which is card order. */
+static UINT8 key_less(const UINT8 *a, const UINT8 *b) __naked
+{
+	(void)a; (void)b;
+	__asm
+	ld	h, b
+	ld	l, c
+	ld	b, #16
+1$:
+	ld	a, (de)
+	cp	a, (hl)
+	jr	nz, 2$
+	inc	de
+	inc	hl
+	dec	b
+	jr	nz, 1$
+	ld	a, e
+	sub	a, l
+	ld	a, d
+	sbc	a, h
+2$:
+	ld	a, #0
+	rla
+	ret
+	__endasm;
+}
+
+/* Heapsort of the n pointers from order */
+static UINT8 **order;
+
 static void sift(UINT16 root, UINT16 n)
 {
+	UINT8 **pr = order + root;
+	UINT8 **pc;
+	UINT8 *v = *pr;
 	UINT16 child;
-	UINT8 *pc;
 
-	memcpy(key_a, KEYS + root * KEY_LEN, KEY_LEN);
 	while(1)
 	{
 		child = (UINT16)(root * 2U + 1U);
 		if(child >= n) break;
-		pc = KEYS + child * KEY_LEN;
-		if(((UINT16)(child + 1U) < n) && (memcmp(pc, pc + KEY_LEN, KEY_LEN) < 0))
+		pc = order + child;
+		if(((UINT16)(child + 1U) < n) && key_less(pc[0], pc[1]))
 		{
 			child++;
-			pc += KEY_LEN;
+			pc++;
 		}
-		if(memcmp(key_a, pc, KEY_LEN) >= 0) break;
-		memcpy(KEYS + root * KEY_LEN, pc, KEY_LEN);
+		if(!key_less(v, *pc)) break;
+		*pr = *pc;
+		pr = pc;
 		root = child;
 	}
-	memcpy(KEYS + root * KEY_LEN, key_a, KEY_LEN);
+	*pr = v;
 }
 
-static void keys_sort(UINT16 n)
+static void keys_sort(UINT16 first, UINT16 n)
 {
 	UINT16 i;
-	UINT8 *last;
+	UINT8 *t;
 
 	if(n < 2U) return;
 	keys_page();
+	order = ORDER + first;
 	i = n >> 1;
 	while(i)
 	{
@@ -345,44 +373,16 @@ static void keys_sort(UINT16 n)
 	i = n;
 	while(--i)
 	{
-		last = KEYS + i * KEY_LEN;
-		memcpy(key_b, last, KEY_LEN);
-		memcpy(last, KEYS, KEY_LEN);
-		memcpy(KEYS, key_b, KEY_LEN);
+		t = order[i];
+		order[i] = order[0];
+		order[0] = t;
 		sift(0U, i);
-	}
-}
-
-/* ranks[number in card order] = row. With sorted 0 the rows are card order. */
-static void ranks_build(UINT16 n, UINT8 sorted)
-{
-	UINT16 i;
-	UINT16 ord;
-	UINT8 *k;
-
-	keys_page();
-	k = KEYS;
-	for(i = 0U; i < n; i++)
-	{
-		if(sorted)
-		{
-			ord = ((UINT16)k[14] << 8) | k[15];
-			RANKS[ord] = (k[0] == 1U) ? (UINT16)(i | 0x8000U) : i;	/* bit 15: starred */
-			k += KEY_LEN;
-		}
-		else
-		{
-			RANKS[i] = i;
-		}
 	}
 }
 
 /* ---- records ---- */
 
 static UINT8 list_cut;			/* the folder had more than the list holds: card order */
-
-#define BUF_A	(SD_buffer)
-#define BUF_B	(SD_buffer + 0x100U)
 
 static UINT8 *rec_at(UINT16 row)
 {
@@ -391,69 +391,139 @@ static UINT8 *rec_at(UINT16 row)
 	return (UINT8 *)&pFilename_buffer[row % Num_perBank];
 }
 
-/* Records a and b change places, through SD_buffer, which a listing only
-   uses for the hide list while it reads the card. In pieces, as the zh
-   record is longer than half of it. */
-static void rec_swap(UINT16 a, UINT16 b)
-{
-	UINT16 off;
-	UINT16 len;
+/* Two records kept aside in work RAM. The names go in SD_buffer and what
+   follows them here: with the size the Chinese build keeps, a record is
+   longer than half of SD_buffer. */
+static struct {
+	UINT8 fattrib;
+#ifdef LANG_ZH
+	UINT32 fsize;
+#endif
+} aside[2];
 
-	for(off = 0U; off < sizeof(FM_FILE_FS); off += 0x100U)
-	{
-		len = sizeof(FM_FILE_FS) - off;
-		if(len > 0x100U) len = 0x100U;
-		memcpy(BUF_A, rec_at(a) + off, len);
-		memcpy(BUF_B, rec_at(b) + off, len);
-		memcpy(rec_at(b) + off, BUF_A, len);
-		memcpy(rec_at(a) + off, BUF_B, len);
-	}
+#define BUF_NAME(w)	((char *)SD_buffer + ((w) ? 0x100U : 0U))
+
+/* The record of a row to place w aside, and back. Only as much as the name
+   is long is copied, not the 254 bytes it has room for. */
+static void rec_out(UINT8 w, UINT16 row)
+{
+	const FM_FILE_FS *e = (const FM_FILE_FS *)rec_at(row);
+
+	strcpy(BUF_NAME(w), (const char *)e->filename);
+	aside[w].fattrib = e->fattrib;
+#ifdef LANG_ZH
+	aside[w].fsize = e->fsize;
+#endif
 }
 
-/* Row a is the row before b and their keys are the same: 1 when b's name
-   comes first, case aside, and they have changed places */
-static UINT8 rec_order(UINT16 a, UINT16 b)
+static void rec_in(UINT16 row, UINT8 w)
 {
-	const UINT8 *p = BUF_A;
-	const UINT8 *q = BUF_B;
-	UINT8 ca;
-	UINT8 cb;
+	FM_FILE_FS *e = (FM_FILE_FS *)rec_at(row);
 
-	memcpy(BUF_A, rec_at(a), MAX_filename_len);
-	memcpy(BUF_B, rec_at(b), MAX_filename_len);
-	while(1)
-	{
-		ca = up(*p++);
-		cb = up(*q++);
-		if(ca != cb) break;
-		if(!ca) return 0U;
-	}
-	if(ca < cb) return 0U;
-	rec_swap(a, b);
-	return 1U;
+	strcpy((char *)e->filename, BUF_NAME(w));
+	e->fattrib = aside[w].fattrib;
+#ifdef LANG_ZH
+	e->fsize = aside[w].fsize;
+#endif
 }
 
-/* The sorted keys only hold the start of a name. Rows whose keys are the
-   same but for the entry's number are next to each other: each such run is
-   put in order by the whole names, an insertion sort on the records. */
-static void ties_fix(UINT16 n)
+/* The number of the entry at place i of the order */
+static UINT16 key_entry(UINT16 i)
 {
+	keys_page();
+	return (UINT16)(ORDER[i] - KEYS) / KEY_LEN;
+}
+
+/* The keys only hold the start of a name. Of the n from place first of the
+   order, those that are the same are next to each other: each such run gets
+   keys from the characters at `at` in its names, is sorted by them, and is
+   then looked at the same way. A run whose names have all ended has the same
+   names throughout and stays in card order. */
+static void ties_fix(UINT16 first, UINT16 n, UINT8 at)
+{
+	UINT16 end = first + n;
 	UINT16 i;
 	UINT16 j;
-	UINT16 start = 0U;
-	UINT8 *k;
+	UINT8 c;
+	UINT8 m;
+	UINT8 more;
+	const UINT8 *p;
 
-	for(i = 1U; i < n; i++)
+	while(first < end)
 	{
 		keys_page();
-		k = KEYS + i * KEY_LEN;
-		if(memcmp(k - KEY_LEN, k, KEY_LEN - 2U))
+		for(j = first + 1U; j < end; j++)
+			if(memcmp(ORDER[j - 1U], ORDER[j], KEY_LEN)) break;
+		if(j - first > 1U)
 		{
-			start = i;
-			continue;
+			more = 0U;
+			for(i = first; i < j; i++)
+			{
+				p = rec_at(key_entry(i));
+				for(m = at; m && *p; m--) p++;	/* a name that ends before `at` has an empty rest */
+				for(m = 0U; m < KEY_LEN; m++)
+				{
+					c = *p;
+					if(c)
+					{
+						p++;
+						more = 1U;
+					}
+					key_a[m] = up(c);
+				}
+				keys_page();
+				memcpy(ORDER[i], key_a, KEY_LEN);
+			}
+			if(more)
+			{
+				keys_sort(first, j - first);
+				if(at < (UINT8)(MAX_filename_len - KEY_LEN)) ties_fix(first, j - first, (UINT8)(at + KEY_LEN));
+			}
 		}
-		for(j = i; j > start; j--) if(!rec_order((UINT16)(j - 1U), j)) break;
+		first = j;
 	}
+}
+
+/* Each record from the row it was read to, which is its number, to its
+   place in the order. A round of rows that take each other's places is gone
+   through once, with its first record kept aside; a place that has been
+   dealt with gets the pointer of the row it is. */
+static void recs_place(UINT16 n)
+{
+	UINT16 i;
+	UINT16 to;
+	UINT16 from;
+
+	for(i = 0U; i < n; i++)
+	{
+		from = key_entry(i);
+		if(from == i) continue;
+		rec_out(0U, i);
+		to = i;
+		while(1)
+		{
+			keys_page();
+			ORDER[to] = KEYS + to * KEY_LEN;
+			if(from == i) break;
+			rec_out(1U, from);
+			rec_in(to, 1U);
+			to = from;
+			from = key_entry(to);
+		}
+		rec_in(to, 0U);
+	}
+}
+
+/* The n keys sorted and the records put in their order */
+static void list_order(UINT16 n)
+{
+	UINT16 i;
+
+	keys_page();
+	for(i = 0U; i < n; i++) ORDER[i] = KEYS + i * KEY_LEN;
+	keys_sort(0U, n);
+	ties_fix(0U, n, (plays_mode & 2U) ? KEY_LEN - 2U : KEY_LEN - 1U);
+	recs_place(n);
 }
 
 /* Opens the folder. 0 when it could not be opened. */
@@ -500,12 +570,9 @@ void Read_all_DIR(void) __banked
 {
 	UINT8 cls;
 	UINT8 cut = 0U;
-	UINT8 star;
-	UINT8 *name;
+	UINT8 attr;
+	FM_FILE_FS *e;
 	UINT16 n = 0U;
-	UINT16 k;
-	UINT16 row;
-	UINT8 slot;
 
 	game_folder_total = 0;
 	Read_file_end = 1;			/* everything is read here: scrolling never touches the card */
@@ -514,7 +581,6 @@ void Read_all_DIR(void) __banked
 	hide_load();
 	plays_mode = plays_active();
 
-	/* the keys */
 	if(!open_dir()) return;
 	while((cls = next_entry(3U)) != 0U)
 	{
@@ -523,41 +589,21 @@ void Read_all_DIR(void) __banked
 			cut = 1U;
 			break;
 		}
-		key_store(n, cls, entry_name());
+		attr = key_store(n, cls, entry_name());
+		e = (FM_FILE_FS *)rec_at(n);
+		strcpy((char *)e->filename, entry_name());	/* at most lfsize: it fits */
+		e->fattrib = attr;
+#ifdef LANG_ZH
+		e->fsize = fileinfo.fsize;	/* size column shown by the zh list */
+#endif
 		n++;
 	}
+	/* the card stopped answering: the caller reports it and shows no list */
 	if(readdir_fail) return;
 
-	if(!cut) keys_sort(n);
-	ranks_build(n, cut ? 0U : 1U);
-
-	/* the records, each to its row */
-	if(!open_dir()) return;
-	for(k = 0U; k < n; k++)
-	{
-		cls = next_entry(4U);
-		if(!cls) break;
-
-		keys_page();
-		row = RANKS[k];
-		star = (row & 0x8000U) ? 1U : 0U;
-		row &= 0x7FFFU;
-		HW_BANK = Folder_sram_bank + (UINT8)(row / Num_perBank);
-		slot = (UINT8)(row % Num_perBank);
-		name = pFilename_buffer[slot].filename;
-
-		pFilename_buffer[slot].fattrib = (cls == 2U) ? AM_DIR : (star ? FATTR_STARRED : 0x20);
-#ifdef LANG_ZH
-		pFilename_buffer[slot].fsize = fileinfo.fsize;	/* size column shown by the zh list */
-#endif
-		strncpy((char *)name, entry_name(), MAX_filename_len - 1);
-		name[MAX_filename_len - 1] = 0;
-	}
-	/* a short second read (the card stopped answering) leaves rows unwritten,
-	   and readdir_fail set: the caller reports it and shows no list */
 	game_folder_total = n;
 	list_cut = cut;
-	if(!cut && !readdir_fail && (k == n)) ties_fix(n);
+	if(!cut) list_order(n);
 
 	hw_set_page(A000Address_TF);
 	if(cut) cut_box();		/* msgbox.c */
@@ -677,8 +723,7 @@ void list_resort(UINT16 *show_offset, UINT8 *file_select) __banked
 	FM_FILE_FS *e;
 	UINT16 n = game_folder_total;
 	UINT16 i;
-	UINT16 r;
-	UINT16 t;
+	UINT8 r;
 	UINT8 launches;
 	UINT8 dir_e;
 
@@ -702,27 +747,10 @@ void list_resort(UINT16 *show_offset, UINT8 *file_select) __banked
 			dir_e = (e->fattrib == AM_DIR) ? 2U : 1U;
 			/* a copy: looking the name up maps the table over the record */
 			strcpy(lfname_temp, (const char *)e->filename);
-			key_store(i, dir_e, lfname_temp);
+			dir_e = key_store(i, dir_e, lfname_temp);
+			((FM_FILE_FS *)rec_at(i))->fattrib = dir_e;
 		}
-		keys_sort(n);
-		ranks_build(n, 1U);
-		for(i = 0U; i < n; i++)
-		{
-			while(1)
-			{
-				keys_page();
-				r = RANKS[i];
-				t = r & 0x7FFFU;
-				if(t == i) break;
-				rec_swap(i, t);			/* the record of row i goes home, to row t */
-				keys_page();
-				RANKS[i] = RANKS[t];
-				RANKS[t] = r;
-			}
-			e = (FM_FILE_FS *)rec_at(i);
-			if(e->fattrib != AM_DIR) e->fattrib = (r & 0x8000U) ? FATTR_STARRED : 0x20;
-		}
-		ties_fix(n);
+		list_order(n);
 	}
 	follow(show_offset, file_select);
 	hw_set_page(A000Address_TF);
