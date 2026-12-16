@@ -92,6 +92,7 @@ UINT8 f12_inverse;
 UINT8 custom_ch[9];			/* the custom theme: background, text, highlight, each red, green, blue, 0 to 31 */
 static UINT8 cfg_found;			/* /EZGB.CFG opened */
 UINT8 ui_font;				/* 1: the mod's 12px font (list12.c), 2: EZ Flash's 6x12 and 3: the slim set, in the same layout */
+UINT8 icons_dv;				/* the theme is DV, the only one with the icons of the slim set (font12.c) */
 UINT8 ui_font_cfg;			/* what the settings ask for; ui_font is 0 on a screen that is 8px only */
 UINT8 list_rows;			/* rows of the file list: 16, or 10 in 12px */
 char cfg_flaunch[FLAUNCH_MAX + 1U];	/* FLAUNCH= */
@@ -880,7 +881,8 @@ static void font_set(void)
 	ui_font = 0U;			/* the Chinese build has its own 12px text, ui_zh.c */
 #else
 	ui_font = (cfg_ui == 3U) ? 2U : ((cfg_ui == 2U) ? 3U : cfg_ui);
-	if(theme_now() == 7U) ui_font = 3U;	/* DV is black, white and the slim font; UI= keeps its value */
+	icons_dv = (theme_now() == 7U) ? 1U : 0U;
+	if(icons_dv) ui_font = 3U;	/* DV is black, white and the slim font; UI= keeps its value */
 #endif
 	ui_font_cfg = ui_font;
 	list_rows = ui_font ? 10U : 16U;
@@ -1109,6 +1111,7 @@ void console_init(void) __banked
 	tab_to_sd = 0U;
 	ui_font = 0U;
 	ui_font_cfg = 0U;
+	icons_dv = 0U;
 	tags_hide = 1U;
 	files_hide = 1U;
 	cfg_daily = 0U;

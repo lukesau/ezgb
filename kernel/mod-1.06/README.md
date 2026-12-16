@@ -94,6 +94,7 @@ under the site.
 | A sector read from the card is copied with `memcpy`, not `get_data`, which waits for the LCD before every byte | `source/SD_operate.c` |
 | FatFs's `mem_cpy` took an 8-bit count, so a read or write of 256 bytes or more within a sector moved only the rest of the count by 256 | `source/ff_1.c`, `source/ff_2.c` |
 | The Chinese build's folder records are 31 to a save RAM bank: 32 ran 96 bytes past it, and every 32nd file showed a wrong size | `source/main.h`, `source/msgbox.c` |
+| The SLIM font has the mod font's icons, and DV's only with the DV theme | `source/font12.c`, `source/ezcfg.c` |
 | The file list is sorted by name and hides what is not a game | `source/browser.c`, `source/main.c`, `source/main.h`, `makefile` |
 | `/EZGB.CFG`: the clock and AUTO SAVE backed up on the card | `source/ezcfg.c`, `source/ezcfg.h`, `source/main.c`, `source/RTC.c`, `makefile` |
 | A launch jumps past the boot ROM when the console allows it; the kernel sets the palettes in CGB mode | `source/launch.s`, `source/ezcfg.c`, `source/GBcard_OP.c`, `source/main.c`, `makefile` |
@@ -435,7 +436,10 @@ colors from the same number, and the rule under its tab strip.
 
 DV draws a row's icon in its blue, index 2, on a row that is not selected:
 `font12_field` keeps the leading icon's pixels and the flush clears plane 0
-under them (`source/font12.c`, as the 0918 mod's `draw12.c`).
+under them (`source/font12.c`, as the 0918 mod's `draw12.c`). The smaller
+icons are DV's too. They are in the slim glyph set, so until 2026-12-15 the
+SLIM font showed them with every theme. It now has the mod font's icons
+unless the theme is DV (`icons_dv`).
 
 Where only `BGP` can be set there is no accent: a highlight is the
 background shade on the ink, and a dialog past light is index 1.

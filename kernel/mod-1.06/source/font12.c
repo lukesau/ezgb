@@ -39,6 +39,7 @@ extern const u8 Font12EzfMetrics[];
 extern const u8 Font12Slim[];		/* the 0918 mod's slim set, 6 px a letter (font12_dv.txt) */
 extern const u8 Font12SlimMetrics[];
 extern UINT8 ui_font;			/* 2: the EZF set, 3: the slim one */
+extern UINT8 icons_dv;			/* the theme is DV (ezcfg.c) */
 
 /* the glyph set in use and its metrics */
 #define FONT	((ui_font == 2U) ? Font12Ezf : ((ui_font == 3U) ? Font12Slim : Font12))
@@ -49,6 +50,7 @@ extern UINT8 ui_font;			/* 2: the EZF set, 3: the slim one */
 #define M_LCOL  202			/* u8[101] left kerning class = matrix column */
 #define M_RROW  303			/* u16[101] byte offset of the right class row */
 #define ICON0   96			/* glyph index of the first icon ($C0) */
+#define STAR    95			/* and of the star, the first of the six that are pictures */
 
 #define ROW_W 160
 #define ROW_H 12
@@ -192,7 +194,8 @@ void font12_field(const UINT8 *s, UINT8 x0, UINT8 y, UINT8 colors, UINT8 xe) __b
 	for (i = 0; i < cnt; i++) {
 		x = xs[i];
 		c = glyph_index(s[i]);
-		g = FONT + (u16)c * GLYPH;
+		/* the slim set's icons are DV's: with any other theme it has the mod font's */
+		g = ((c >= STAR && !icons_dv) ? Font12 : FONT) + (u16)c * GLYPH;
 		p = buf + (u8)((u8)((x >> 3) - t0) * ROW_H);
 		switch (x & 7) {
 		case 0:  cell_or0(g, p); break;
