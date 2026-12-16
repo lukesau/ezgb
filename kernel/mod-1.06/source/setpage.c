@@ -329,6 +329,8 @@ void set_check_ring(UINT8 y, UINT8 sel) __banked
    bank, not its */
 static UINT8 mq_text[32];
 
+static UINT8 blank;		/* the page was just cleared: a box has nothing under it to erase */
+
 static void row_draw(UINT8 row, UINT8 sel)
 {
 	static const char names[THEMES][7] = {"LIGHT", "DARK", "RED", "GREEN", "PURPLE", "BLUE", "CUSTOM", "DV"};
@@ -391,9 +393,12 @@ static void row_draw(UINT8 row, UINT8 sel)
 		color(BLACK, WHITE, SOLID);
 		return;
 	}
-	set_check_ring(y, sel);
-	color(WHITE, WHITE, SOLID);
-	box(130, y, 138, (UINT8)(y + 8U), M_FILL);
+	if(!blank)
+	{
+		set_check_ring(y, sel);
+		color(WHITE, WHITE, SOLID);
+		box(130, y, 138, (UINT8)(y + 8U), M_FILL);
+	}
 	if(locked(row))
 	{
 		/* an empty box in index 2, as its label is */
@@ -428,6 +433,7 @@ static void rows_draw(UINT8 page)
 	mq_stop();		/* the page before's name */
 	color(BLACK, WHITE, SOLID);
 	if(page == 2U) cfg_colors_seed(shown);
+	blank = 1U;
 	for(i = 0U; i < ROWS_NOW; i++)
 	{
 		if(row_page[i] != page) continue;
@@ -437,6 +443,7 @@ static void rows_draw(UINT8 page)
 		color(BLACK, WHITE, SOLID);
 		row_draw(i, 0U);
 	}
+	blank = 0U;
 	if((page == 2U) && cgb_mode)
 	{
 		/* the picker's heading, a letter over each column of boxes */

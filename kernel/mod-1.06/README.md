@@ -91,6 +91,7 @@ under the site.
 | The recent play list is `/SAVER/RecentlyPlay_gb.txt` | `source/Bank_fun.c` |
 | The recent list opens five times faster and B goes back to the folder's list as it was | `source/Bank_fun.c`, `source/list12.c`, `source/sdlist.c`, `source/fill_fast.c`, `source/UI.c` |
 | A folder is read once and sorted by pointers: 300 games in 6 s, where it was 23 and 1.06e takes 19 | `source/browser.c`, `source/ff.c` |
+| The cursor, scrolling, the tabs and all text draw faster ([below](#the-cursor-scrolling-and-the-tabs-2026-12-16)) | `source/rows.c`, `source/list8.c`, `source/list12.c`, `source/font12.c`, `source/drawing.s`, `source/vram_put.s`, `source/modmisc.c`, `source/RTC.c`, `source/setpage.c`, `source/textview.c`, `source/Bank_fun.c`, `makefile` |
 | A sector read from the card is copied with `memcpy`, not `get_data`, which waits for the LCD before every byte | `source/SD_operate.c` |
 | FatFs's `mem_cpy` took an 8-bit count, so a read or write of 256 bytes or more within a sector moved only the rest of the count by 256 | `source/ff_1.c`, `source/ff_2.c` |
 | The Chinese build's folder records are 31 to a save RAM bank: 32 ran 96 bytes past it, and every 32nd file showed a wrong size | `source/main.h`, `source/msgbox.c` |
@@ -939,8 +940,7 @@ here: this is written from what it does.
   then the rest (`list12_show`).
 - **A scroll moves the rows that stay.** When the cursor leaves the top or
   bottom of a full page, the rows still on it are copied in VRAM
-  (`vram_copy_line`, `source/vram_put.s`: a pixel row of 20 tiles a call,
-  three tiles a batch at the start of mode 0), and only the row under the
+  (`rows_move`, `source/rows.c`, since 2026-12-16), and only the row under the
   cursor, the row it was on and the rows uncovered are drawn
   (`list12_scroll`, `list8_scroll`). It drew the page from the top.
 - **A held UP or DOWN is timed in frames**, from `sys_time`: 18 frames,
@@ -1238,6 +1238,47 @@ Checked in SameBoy against mod 1.2, record by record in save RAM: folders of
 2 to 450 entries, on the DMG and color models and in the Chinese build,
 with names of one character to over 230, the same 225 characters at the
 start, accented letters, stars and SORT BY PLAYS. Not run on a cart.
+
+### The cursor, scrolling and the tabs (2026-12-16)
+
+A tester found tab switching and scrolling better in mod 7.2 than in 1.06
+mod 1.2. Timed in SameBoy on the DMG model, from the first change on the
+screen to the last, in a folder of 80:
+
+| | 7.2 | mod 1.2 | now |
+|---|---|---|---|
+| Cursor down a row, 8px | 12 ms | 56 ms | 12 ms |
+| Cursor down a row, 12px | 28 ms | 102 ms | 27 ms |
+| List scrolls a row, 8px | 172 ms | 211 ms | 84 ms |
+| List scrolls a row, 12px | 198 ms | 229 ms | 129 ms |
+| SD to SET, 8px | 195 ms | 567 ms | 175 ms |
+| SD to SET, 12px | 313 ms | 843 ms | 368 ms |
+| SET to HELP, 8px | 220 ms | 392 ms | 96 ms |
+| SET to HELP, 12px | 419 ms | 558 ms | 251 ms |
+
+- **The cursor recolors rows.** Both rows were drawn from their names.
+  `row_recolor` (`source/rows.c`) changes the colors of what is on the
+  screen. A row whose name has scrolled is drawn.
+- **A scroll copies 10 bytes an HBlank** where the rows line up with the
+  tiles and 8 elsewhere. It was 6. The text viewer uses it too.
+- **An 8px character is written in two HBlanks**, not eight (`.wrtchr`,
+  `source/drawing.s`).
+- **Decimal numbers** under 65536 are made by subtracting (`_ultoa`). The
+  32-bit division was 10 to 23 ms of every cursor move.
+- **The 12px text** is laid out in one pass, and its whole tiles are written
+  in one call (`layout`, `render` and `blit_cols`, `source/font12.c`).
+- **The SET tab** drew its button and AUTO SAVE's box twice, erased boxes
+  on a page that was just cleared, and drew the 12px clock as eleven
+  fields. The clock's line is one now (`font12_at`).
+
+The widths of 12px text are right now. SDCC compiled `font12_end` to read
+the wrong character for the last letter, so centered text and the position
+counter were up to a few pixels off.
+
+Checked in SameBoy: every screen of the list and the SET tab against the
+build before, in four fonts and four themes on both models; 288 held
+scrolls against the same page drawn again; and no access to VRAM while the
+LCD had it. Not run on a cart.
 
 ### What of the 0918 mod is not here
 

@@ -215,6 +215,7 @@ char *my_strrchr(const char *s, char c)__banked
 #define SAVE_DOT_COL	11
 
 void list8_counter(UINT16 n) __banked;	/* mod: list8.c, the position in the folder */
+void list8_move(UINT16 show_offset, UINT16 file_select, UINT8 updown) __banked;	/* mod: list8.c */
 void list8_row(const FM_FILE_FS *e, UINT8 y) __banked;	/* mod: list8.c, a row's icon and name */
 
 void Show_filename(UINT16 show_offset,UINT16 file_select)__banked
@@ -303,72 +304,9 @@ void Refresh_filename(UINT16 show_offset,UINT16 file_select,UINT8 updown)__banke
 	}
 #endif
 
-	UINT8 x_offset= 0;
-	UINT16 y_offset= 2;	
-	UINT8 xx1;
-	UINT8 xx2;
-	UINT16 showy1;
-	UINT16 showy2;	
-	UINT8 cur_page = 0xFF;	/* cached SRAM page */
-	UINT8 BANK_index;
-	UINT8 BANK_num;
-	
-	if(updown ==2) //down
-	{
-		xx1 = file_select-1;
-		xx2 = file_select;
-		showy1 = y_offset +(file_select-1);
-		showy2 = y_offset +(file_select);
-	}
-	else// if(updown ==3)//up
-	{
-		xx1 = file_select;
-		xx2 = file_select+1;
-		showy1 = y_offset +(file_select);
-		showy2 = y_offset +(file_select+1);			
-	}
-	//color(BLACK,WHITE,SOLID);// text colour
-	
-	BANK_num = (show_offset+xx1)/Num_perBank;
-	BANK_index = (show_offset+xx1)%Num_perBank;			
-	if((Folder_sram_bank+BANK_num) != cur_page)
-	{
-		HW_BANK = Folder_sram_bank+BANK_num;
-		cur_page = Folder_sram_bank+BANK_num;
-	}
-	
-	if(updown==3)//up
-	{
-		color(WHITE,BLACK,SOLID);	/* mod: as in Show_filename */
-	}
-	else if(updown==2)
-	{
-		color(BLACK,WHITE,SOLID);
-	}	
-	list8_row(&pFilename_buffer[BANK_index], (UINT8)(showy1));	/* mod: icon and name; folders had a DIR tag */
-	
-	if(updown==3)//up
-	{
-		color(BLACK,WHITE,SOLID);
-	}		
-	else if(updown==2)
-	{
-		color(WHITE,BLACK,SOLID);	/* mod: as in Show_filename */
-	}	
-	
-	BANK_num = (show_offset+xx2)/Num_perBank;
-	BANK_index = (show_offset+xx2)%Num_perBank;			
-	if((Folder_sram_bank+BANK_num) != cur_page)
-	{
-		HW_BANK = Folder_sram_bank+BANK_num;
-		cur_page = Folder_sram_bank+BANK_num;
-	}
-
-	list8_row(&pFilename_buffer[BANK_index], (UINT8)(showy2));	/* mod: icon and name; folders had a DIR tag */
-	
-	color(BLACK,WHITE,SOLID);
-
-	list8_counter((UINT16)(show_offset + file_select));	/* mod: n/total */
+#ifndef LANG_ZH
+	list8_move(show_offset, file_select, updown);	/* mod: two rows recolored (list8.c) */
+#endif
 }
 
 // --------------------------------------------------------------------

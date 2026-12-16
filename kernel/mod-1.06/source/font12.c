@@ -59,7 +59,7 @@ extern UINT8 icons_dv;			/* the theme is DV (ezcfg.c) */
 #define MAX_TILES 20
 #define MAX_GLYPHS FONT12_MAX
 
-static void blit_col1(const u8 *src, u16 addr, u8 n, u8 xm) __naked __sdcccall(0);
+static void blit_cols(const u8 *src, u16 addr, u8 n, u8 xm, u8 cnt) __naked __sdcccall(0);
 static void blit_colA(const u8 *src, u16 addr, u8 n, u8 xm) __naked __sdcccall(0);
 static void blit_colB(const u8 *src, u16 addr, u8 n, u8 xm) __naked __sdcccall(0);
 static void fill0(u8 *p, u8 n4) __naked __sdcccall(0);
@@ -81,46 +81,35 @@ static u8 glyph_index(u8 c)
 	return (u8)('?' - 0x20);
 }
 
-/* Pixels glyph b moves left when it follows glyph a: the 2-bit entry at
-   (a's right class row, b's left class column). Class 0 never kerns. */
-static u8 kern(u8 a, u8 b)
+/* Runs the pen over s from pixel x to the right edge lim: each glyph goes to
+   gs[] and its x to xs[], and the count of them that fit comes back.
+
+   A glyph moves left after some others: the 2-bit entry at (the one before's
+   right class row, its left class column) of the metrics' matrix. Class 0
+   never kerns. */
+static u8 layout(const u8 *s, u8 x, u8 *xs, u8 *gs, u8 lim)
 {
 	const u8 *M = METRICS;
-	u8 l = M[M_LCOL + b];
-	u16 r;
+	const u8 *r;
+	const u8 *m;
+	u8 i, c, l;
 
-	if (l == 0) return 0;
-	r = *(const u16 *)(M + M_RROW + (u8)(a << 1));
-	return (u8)((M[r + (l >> 2)] >> ((l & 3) << 1)) & 3);
-}
-
-/* Runs the pen over s from pixel x: each glyph's x goes to xs[], and the
-   count of glyphs that fit before the right edge comes back. len caps the
-   characters, 0 meaning up to the NUL. */
-static u8 fit_to(const u8 *s, u8 len, u8 x, u8 *xs, u8 lim);
-
-static u8 fit(const u8 *s, u8 len, u8 x, u8 *xs)
-{
-	return fit_to(s, len, x, xs, ROW_W);
-}
-
-/* The same, with the right edge at pixel lim */
-static u8 fit_to(const u8 *s, u8 len, u8 x, u8 *xs, u8 lim)
-{
-	const u8 *M = METRICS;
-	u8 i, g, prev, c;
-
-	if (len == 0 || len > MAX_GLYPHS) len = MAX_GLYPHS;
-	prev = 0xFF;
-	for (i = 0; i < len; i++) {
-		c = s[i];
+	r = 0;
+	for (i = 0; i < MAX_GLYPHS; i++) {
+		c = *s++;
 		if (c == 0) break;
-		g = glyph_index(c);
-		if (prev != 0xFF) x -= kern(prev, g);
-		if (x >= lim || (u8)(x + M[M_W + g]) > lim) break;
-		xs[i] = x;
-		x += M[M_ADV + g];
-		prev = g;
+		c = glyph_index(c);
+		m = M + c;
+		l = m[M_LCOL];
+		if (l && r) {
+			l = (u8)(r[l >> 2] >> ((l & 3) << 1));
+			x -= (u8)(l & 3);
+		}
+		if (x >= lim || (u8)(x + m[M_W]) > lim) break;
+		*xs++ = x;
+		*gs++ = c;
+		x += *m;			/* M_ADV */
+		r = M + *(const u16 *)(M + M_RROW + (u8)(c << 1));
 	}
 	return i;
 }
@@ -129,8 +118,9 @@ static u8 fit_to(const u8 *s, u8 len, u8 x, u8 *xs, u8 lim)
 UINT8 font12_fit(const UINT8 *s, UINT8 x) __banked
 {
 	u8 xs[MAX_GLYPHS];
+	u8 gs[MAX_GLYPHS];
 
-	return fit(s, 0, x, xs);
+	return layout(s, x, xs, gs, ROW_W);
 }
 
 /* Draws s at pixel (x, y) and paints the row from x to the right edge, so a
@@ -141,34 +131,60 @@ void font12_draw(const UINT8 *s, UINT8 x0, UINT8 y, UINT8 colors) __banked
 	font12_field(s, x0, y, colors, ROW_W);
 }
 
-/* Where the pen is after s drawn from pixel x: the x for what follows it */
+/* Where the pen is after s drawn from pixel x: the x for what follows it.
+   The last glyph comes from gs[]: SDCC 4.5 read the wrong character for
+   glyph_index(s[n - 1]) here, so widths were off by a few pixels. */
 UINT8 font12_end(const UINT8 *s, UINT8 x) __banked
 {
 	u8 xs[MAX_GLYPHS];
-	u8 n = fit(s, 0, x, xs);
+	u8 gs[MAX_GLYPHS];
+	u8 n = layout(s, x, xs, gs, ROW_W);
 
 	if (n == 0) return x;
-	return (u8)(xs[n - 1] + METRICS[M_ADV + glyph_index(s[n - 1])]);
+	return (u8)(xs[n - 1] + METRICS[M_ADV + gs[n - 1]]);
 }
 
 /* The same for a field that ends at pixel xe: nothing is drawn or painted
    from xe on, so what is to the right of the field stays. */
+static void render(const u8 *xs, const u8 *gs, u8 cnt, u8 x0, u8 y, u8 colors, u8 xe);
+
 void font12_field(const UINT8 *s, UINT8 x0, UINT8 y, UINT8 colors, UINT8 xe) __banked
 {
-	u8 i, x, n, ink, paper, xm, t0, nt, kf, kl, cnt, c, blue;
+	u8 xs[MAX_GLYPHS];
+	u8 gs[MAX_GLYPHS];
+
+	if (xe > ROW_W) xe = ROW_W;
+	if (x0 >= xe) return;
+	render(xs, gs, layout(s, x0, xs, gs, xe), x0, y, colors, xe);
+}
+
+/* A whole row of the screen with each character of s at the x the caller
+   gives it: several fields for the price of one (the SET tab's clock) */
+void font12_at(const UINT8 *s, const UINT8 *xs, UINT8 y, UINT8 colors) __banked
+{
+	u8 gs[MAX_GLYPHS];
+	u8 i;
+
+	for (i = 0; i < MAX_GLYPHS && s[i]; i++) gs[i] = glyph_index(s[i]);
+	render(xs, gs, i, 0, y, colors, ROW_W);
+}
+
+/* Draws the cnt glyphs gs at the pixels xs and paints the rest of the field */
+static void render(const u8 *xs, const u8 *gs, u8 cnt, u8 x0, u8 y, u8 colors, u8 xe)
+{
+	u8 i, x, n, ink, paper, xm, t0, nt, kf, kl, c, blue;
 	/* one spare column: a glyph ending in tile 19 still ORs its (zero) low
 	   byte into "tile 20" */
 	u8 buf[(MAX_TILES + 1) * ROW_H];
-	u8 xs[MAX_GLYPHS];
 	/* DV's blue icons: the leading icon's pixels, its two tile columns */
 	u8 ib[2 * ROW_H];
 	u16 addr;
+	const u8 *F = FONT;
 	const u8 *g;
 	u8 *p;
 
 	y &= 0xFC;
-	if (xe > ROW_W) xe = ROW_W;
-	if (y >= SCREEN_H || x0 >= xe) return;
+	if (y >= SCREEN_H) return;
 	n = ROW_H;
 	if ((u8)(SCREEN_H - y) < ROW_H) n = (u8)((SCREEN_H - y) & 0xFC);
 	if (n == 0) return;
@@ -187,15 +203,12 @@ void font12_field(const UINT8 *s, UINT8 x0, UINT8 y, UINT8 colors, UINT8 xe) __b
 	   blue, on a normal row: the icon's pixels also go into ib, and the
 	   flush clears plane 0 under them. A selected row keeps its icon in the
 	   background color, as its name is. */
-	c = s[0];
-	blue = (u8)(acc_idx == 1 && colors == 0x0C && x0 == 0 && nt >= 2 && (c == 0x7F || (c >= 0xC0 && c <= 0xC4)));
-	fill0(ib, 6);
-	cnt = fit_to(s, 0, x0, xs, xe);
+	blue = (u8)(acc_idx == 1 && colors == 0x0C && x0 == 0 && nt >= 2 && cnt && gs[0] >= STAR);
 	for (i = 0; i < cnt; i++) {
-		x = xs[i];
-		c = glyph_index(s[i]);
+		x = *xs++;
+		c = *gs++;
 		/* the slim set's icons are DV's: with any other theme it has the mod font's */
-		g = ((c >= STAR && !icons_dv) ? Font12 : FONT) + (u16)c * GLYPH;
+		g = ((c >= STAR && !icons_dv) ? Font12 : F) + (u16)c * GLYPH;
 		p = buf + (u8)((u8)((x >> 3) - t0) * ROW_H);
 		switch (x & 7) {
 		case 0:  cell_or0(g, p); break;
@@ -207,21 +220,30 @@ void font12_field(const UINT8 *s, UINT8 x0, UINT8 y, UINT8 colors, UINT8 xe) __b
 		case 6:  cell_or6(g, p); break;
 		default: cell_or7(g, p); break;
 		}
-		if (blue && i == 0) cell_or0(g, ib);	/* the icon is at x 0 */
+		if (blue && i == 0) {
+			fill0(ib, 6);
+			cell_or0(g, ib);	/* the icon is at x 0 */
+		}
 	}
 	/* the fast copies: ink 3 on paper 0, and ink 0 on any other paper */
 	if (colors != 0x0C && (colors == 0 || colors > 0x03)) {
 		flush_rmw(buf, addr, n, nt, kf, kl, ink, paper, 0);
 		return;
 	}
-	/* a tile the field only partly covers goes through the masked write */
+	/* a tile the field only partly covers goes through the masked write,
+	   the whole ones after it in one go */
 	p = buf;
-	for (i = 0; i < nt; i++, p += ROW_H, addr += 16) {
+	for (i = 0; i < nt; i += c, p += (u8)(c * ROW_H), addr += (u16)c << 4) {
+		c = 1;
 		x = (u8)((i ? 0 : kf) | (i == (u8)(nt - 1) ? kl : 0));
 		if (x || (blue && i < 2)) flush_rmw(p, addr, n, 1, x, 0, ink, paper, (blue && i < 2) ? ib + (u8)(i * ROW_H) : 0);
 		else if (colors == 0x02) blit_colA(p, addr, n, xm);
 		else if (colors == 0x01) blit_colB(p, addr, n, xm);
-		else blit_col1(p, addr, n, xm);
+		else {
+			c = (u8)(nt - i);
+			if (kl) c--;
+			blit_cols(p, addr, n, xm, c);
+		}
 	}
 }
 
@@ -429,7 +451,7 @@ vram_rmw2_wait:
     __endasm;
 }
 
-/* Flush one tile column from the row buffer: n tile rows, both planes
+/* Flush cnt tile columns from the row buffer: n tile rows, both planes
  * from the same byte, xor'd with xm ($FF for a highlighted row).
  *
  * Writes go out in batches of four tile rows. A STAT spin before every
@@ -459,17 +481,13 @@ vram_rmw2_wait:
  * and there the next mode 3 is at most about a line away. Rows within a batch
  * never cross a tile (a row starts on tile row 0 or 4 and n is 12 or 8), so
  * the tile-boundary step is taken between batches only.
- * Frame (sdcccall 0): +2 src  +4 addr  +6 n  +7 xm. */
-static void blit_col1(const u8 *src, u16 addr, u8 n, u8 xm) __naked __sdcccall(0) {
-    (void)src; (void)addr; (void)n; (void)xm;
+ * Frame (sdcccall 0): +2 src  +4 addr  +6 n  +7 xm  +8 cnt, which is
+ * counted down there. */
+static void blit_cols(const u8 *src, u16 addr, u8 n, u8 xm, u8 cnt) __naked __sdcccall(0) {
+    (void)src; (void)addr; (void)n; (void)xm; (void)cnt;
     __asm
 	ldhl	sp, #7
 	ld	c, (hl)
-	ldhl	sp, #6
-	ld	a, (hl)
-	srl	a
-	srl	a
-	ld	b, a
 	ldhl	sp, #4
 	ld	a, (hl+)
 	ld	e, a
@@ -478,42 +496,51 @@ static void blit_col1(const u8 *src, u16 addr, u8 n, u8 xm) __naked __sdcccall(0
 	ld	a, (hl+)
 	ld	h, (hl)
 	ld	l, a
-blit_col1_batch:
+blit_cols_column:
+	push	de
+	push	hl
+	ldhl	sp, #10
+	ld	a, (hl)
+	pop	hl
+	srl	a
+	srl	a
+	ld	b, a
+blit_cols_batch:
 	di
 	ldh	a, (#0xff41)
 	and	#3
 	cp	#1
-	jr	nz, blit_col1_sync
+	jr	nz, blit_cols_sync
 	ldh	a, (#0xff44)
 	cp	#144
-	jr	c, blit_col1_sync
+	jr	c, blit_cols_sync
 	cp	#152
-	jr	nc, blit_col1_sync
-	jr	blit_col1_go
-blit_col1_sync:
+	jr	nc, blit_cols_sync
+	jr	blit_cols_go
+blit_cols_sync:
 	ldh	a, (#0xff44)
 	cp	#143
-	jr	c, blit_col1_m3
+	jr	c, blit_cols_m3
 	ei
-blit_col1_vb:
+blit_cols_vb:
 	ldh	a, (#0xff44)
 	cp	#143
-	jr	c, blit_col1_batch
+	jr	c, blit_cols_batch
 	cp	#145
-	jr	c, blit_col1_vb
+	jr	c, blit_cols_vb
 	cp	#151
-	jr	c, blit_col1_batch
-	jr	blit_col1_vb
-blit_col1_m3:
+	jr	c, blit_cols_batch
+	jr	blit_cols_vb
+blit_cols_m3:
 	ldh	a, (#0xff41)
 	and	#3
 	cp	#3
-	jr	nz, blit_col1_m3
-blit_col1_w0:
+	jr	nz, blit_cols_m3
+blit_cols_w0:
 	ldh	a, (#0xff41)
 	and	#3
-	jr	nz, blit_col1_w0
-blit_col1_go:
+	jr	nz, blit_cols_w0
+blit_cols_go:
 	ld	a, (hl+)
 	xor	c
 	ld	(de), a
@@ -541,21 +568,42 @@ blit_col1_go:
 	ei
 	ld	a, e
 	and	#0x0F
-	jr	nz, blit_col1_next
+	jr	nz, blit_cols_next
 	ld	a, e
 	add	#0x30
 	ld	e, a
 	ld	a, d
 	adc	#1
 	ld	d, a
-blit_col1_next:
+blit_cols_next:
 	dec	b
-	jr	nz, blit_col1_batch
-	ret
+	jr	nz, blit_cols_batch
+	pop	de
+	ld	a, e
+	add	#16
+	ld	e, a
+	jr	nc, blit_cols_same
+	inc	d
+blit_cols_same:
+	push	hl
+	ldhl	sp, #8			; n, then cnt: LDHL changes the flags
+	ld	a, (hl+)
+	inc	hl
+	dec	(hl)
+	pop	hl
+	ret	z
+	cp	#12
+	jp	z, blit_cols_column
+	ld	a, l			; a row cut to 8 at the foot of the screen
+	add	#4
+	ld	l, a
+	jp	nc, blit_cols_column
+	inc	h
+	jp	blit_cols_column
     __endasm;
 }
 
-/* blit_col1 for a highlight in a theme's accent, ink 0 on paper 2 (A) or
+/* blit_cols, one column, for a highlight in a theme's accent, ink 0 on paper 2 (A) or
    on paper 1 (B): the same sync and batches, but one plane is written 0
    and the other the row's bits through xm. A batch is four rows of 11
    cycles where blit_col1's are 10, well inside the window. Until

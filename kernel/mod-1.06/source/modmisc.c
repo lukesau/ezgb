@@ -49,6 +49,29 @@ void _ultoa(unsigned long value, char *string, unsigned char radix) __banked
 {
 	char tmp[33];
 
+	/* mod: a decimal under 65536, which every caller's is, by subtracting:
+	   a 32-bit division is 4 ms for the digits of one number */
+	if((radix == 10U) && !(UINT16)(value >> 16))
+	{
+		static const UINT16 tens[4] = {10000U, 1000U, 100U, 10U};
+		UINT16 w = (UINT16)value;
+		UINT8 k;
+		UINT8 d;
+		UINT8 on = 0U;
+
+		for(k = 0U; k < 4U; k++)
+		{
+			for(d = '0'; w >= tens[k]; w -= tens[k]) d++;
+			if(d != '0') on = 1U;
+			if(on) *string++ = d;
+		}
+		*string++ = (char)('0' + (UINT8)w);
+		*string = 0;
+		return;
+	}
+
+	{
+
 	unsigned long i;
 	char *sp;	
 	char *tp = tmp;	
@@ -69,7 +92,7 @@ void _ultoa(unsigned long value, char *string, unsigned char radix) __banked
 	while (tp > tmp)
 	*sp++ = *--tp;
 	*sp = 0;
-
+	}
 }
 
 UINT8 pad_take(void);		/* sgb.s */

@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include "ezgb_hw.h"
+#include "rows.h"
 #include "main.h"
 #include "ff.h"
 #include "UI.h"
@@ -211,35 +212,20 @@ static UINT16 page(UINT16 pos)
 	return pos;
 }
 
-void vram_copy_line(UINT8 *dst, UINT8 *src);	/* vram_put.s */
-
-static UINT8 *line_at(UINT8 y)
-{
-	return (UINT8 *)(UINT16)(0x8100U + (UINT16)(y >> 3) * 0x140U + (UINT16)((y & 7U) << 1));
-}
-
 /* A line scroll: the rows that stay are moved in VRAM, up a row when up is
    set and down a row otherwise, so only the row that comes in is read from
    the card and drawn (the list does the same, list12.c) */
-static void rows_move(UINT8 up)
+static void view_move(UINT8 up)
 {
 	UINT8 h = 8U;
-	UINT8 y0 = 16U;
-	UINT8 y;
-	UINT8 end;
+	UINT8 n;
 
 #ifndef LANG_ZH
 	if(ui_font) h = 12U;
 #endif
-	end = (UINT8)(y0 + rows_now() * h);
-	if(up)
-	{
-		for(y = y0; y < (UINT8)(end - h); y++) vram_copy_line(line_at(y), line_at((UINT8)(y + h)));
-	}
-	else
-	{
-		for(y = (UINT8)(end - 1U); y >= (UINT8)(y0 + h); y--) vram_copy_line(line_at(y), line_at((UINT8)(y - h)));
-	}
+	n = (UINT8)((rows_now() - 1U) * h);
+	if(up) rows_move(16U, (UINT8)(16U + h), n);
+	else rows_move((UINT8)(16U + h), 16U, n);
 }
 
 /* name is the file's, in the list's folder. 0 when it is not a text file
@@ -298,7 +284,7 @@ UINT8 text_view(const char *name) __banked
 			{
 				top--;
 				was = top;
-				rows_move(0U);
+				view_move(0U);
 				draw_row(0U, row_pos(top));
 				next = row_pos((UINT16)(top + rows));
 			}
@@ -309,7 +295,7 @@ UINT8 text_view(const char *name) __banked
 			{
 				top++;
 				was = top;
-				rows_move(1U);
+				view_move(1U);
 				next = draw_row((UINT8)(rows - 1U), next);
 			}
 		}

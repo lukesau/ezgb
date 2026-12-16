@@ -1083,50 +1083,70 @@ nchgy$:
         LD      H,B
         LD      L,C
 
-        LD      A,(.fg_colour)
-        LD      C,A
-1$:
-        LD      A,(DE)
-        INC     DE
-        PUSH    DE
-
+        ;; mod: the glyph's 16 bytes are made on the stack, last row
+        ;; first, and written four rows at the start of a mode 0. It was a
+        ;; row a wait, eight lines of the screen a character. Each byte is
+        ;; (glyph & (fg ^ bg)) ^ bg, with the colors' bit of its plane as
+        ;; a whole byte: B and C are the two for plane 0, H and L for 1.
         PUSH    HL
-        LD      HL,#.bg_colour
-        LD      L,(HL)
-
+        LD      HL,#7
+        ADD     HL,DE
+        LD      D,H
+        LD      E,L
+        LD      A,(.bg_colour)
+        LD      C,A
+        LD      A,(.fg_colour)
+        XOR     C
+        LD      B,A             ; fg ^ bg
+        LD      A,C
+        RRCA
+        RRCA
+        SBC     A
+        LD      L,A             ; bit 1 of bg
+        LD      A,B
+        RRCA
+        RRCA
+        SBC     A
+        LD      H,A
+        LD      A,C
+        RRCA
+        SBC     A
+        LD      C,A             ; bit 0 of bg
+        LD      A,B
+        RRCA
+        SBC     A
         LD      B,A
-        XOR     A
-        BIT     0,L
-        JR      Z,2$
-        CPL
-2$:     OR      B
-        BIT     0,C
-        JR      NZ,3$
-        XOR     B
-3$:     LD      D,A
-        XOR     A
-        BIT     1,L
-        JR      Z,4$
-        CPL
-4$:     OR      B
-        BIT     1,C
-        JR      NZ,5$
-        XOR     B
-5$:
-        LD      E,A
-        POP     HL
-
-        VRAM_WAIT
-
-        LD      A,D
+        .rept   8
+        LD      A,(DE)
+        AND     H
+        XOR     L
+        PUSH    AF
+        INC     SP
+        LD      A,(DE)
+        AND     B
+        XOR     C
+        PUSH    AF
+        INC     SP
+        DEC     DE
+        .endm
+        LDA     HL,16(SP)
+        LD      A,(HL+)
+        LD      H,(HL)
+        LD      L,A
+        LD      E,#2
+1$:
+        CALL    .mode0_start
+        .rept   4
+        POP     BC
+        LD      A,C
         LD      (HL+),A
-        LD      A,E
+        LD      A,B
         LD      (HL+),A
+        .endm
         EI
-        POP     DE
-        LD      A,L
-        AND     #0x0F
+        DEC     E
         JR      NZ,1$
+        POP     HL
         RET
 
 _gotogxy::

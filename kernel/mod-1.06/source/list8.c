@@ -15,6 +15,7 @@
 #include "ff.h"
 #include "Bank_fun.h"
 #include "list12.h"
+#include "rows.h"
 #include "plays.h"
 
 #ifdef LANG_ZH
@@ -134,14 +135,34 @@ void list8_row(const FM_FILE_FS *e, UINT8 y) __banked
 		vram_put2(dst, (UINT16)(((UINT16)(UINT8)((g[r] & a1) ^ x1) << 8) | (UINT8)((g[r] & a0) ^ x0)));
 }
 
-void vram_copy_line(UINT8 *dst, UINT8 *src);	/* vram_put.s */
+#ifndef LANG_ZH
+static UINT8 scrolled8;		/* the selected row's name is not at its start (Filename_loop) */
 
-/* mod: entry idx drawn without the highlight on list row `row` */
+/* mod: entry idx on list row `row` without the highlight: recolored, or
+   drawn when its name has scrolled */
 static void list8_plain(UINT16 idx, UINT8 row)
 {
+	if(!scrolled8)
+	{
+		row_recolor((UINT8)((UINT8)(2U + row) << 3), 8U, 0U);
+		return;
+	}
 	HW_BANK = Folder_sram_bank + (UINT8)(idx / Num_perBank);
 	color(BLACK, WHITE, SOLID);
 	list8_row(&pFilename_buffer[idx % Num_perBank], (UINT8)(2U + row));
+}
+
+/* mod: the cursor moved one row: updown 2 is down, 3 is up. It was two rows
+   drawn from their names (Refresh_filename, Bank_fun.c). */
+void list8_move(UINT16 show_offset, UINT16 file_select, UINT8 updown) __banked
+{
+	UINT8 sel = (UINT8)file_select;
+	UINT8 was = (updown == 2U) ? (UINT8)(sel - 1U) : (UINT8)(sel + 1U);
+
+	list8_plain((UINT16)(show_offset + was), was);
+	row_recolor((UINT8)((UINT8)(2U + sel) << 3), 8U, 1U);
+	color(BLACK, WHITE, SOLID);
+	list8_counter((UINT16)(show_offset + file_select));
 }
 
 /* mod: the 8px list scrolled from old_offset to show_offset with the
@@ -153,8 +174,6 @@ UINT8 list8_scroll(UINT16 old_offset, UINT16 show_offset, UINT16 file_select) __
 {
 	UINT8 sel = (UINT8)file_select;
 	UINT8 d;
-	UINT8 n;
-	UINT8 y;
 	UINT8 r;
 	UINT8 row;
 	UINT8 pass;
@@ -165,20 +184,14 @@ UINT8 list8_scroll(UINT16 old_offset, UINT16 show_offset, UINT16 file_select) __
 		d = (UINT8)(show_offset - old_offset);
 		if((d >= 16U) || (sel != 15U)) return 0U;
 		list8_plain((UINT16)(old_offset + 15U), 15U);
-		n = (UINT8)((16U - d) << 3);
-		for(y = 16U; n; n--, y++)
-			vram_copy_line((UINT8 *)(UINT16)(0x8100U + (UINT16)(y >> 3) * 0x140U + (UINT16)((y & 7U) << 1)),
-			               (UINT8 *)(UINT16)(0x8100U + (UINT16)((UINT8)(y + (d << 3)) >> 3) * 0x140U + (UINT16)((y & 7U) << 1)));
+		rows_move(16U, (UINT8)(16U + (d << 3)), (UINT8)((16U - d) << 3));
 	}
 	else
 	{
 		d = (UINT8)(old_offset - show_offset);
 		if((d == 0U) || (d >= 16U) || (sel != 0U)) return 0U;
 		list8_plain(old_offset, 0U);
-		n = (UINT8)((16U - d) << 3);
-		for(y = 143U; n; n--, y--)
-			vram_copy_line((UINT8 *)(UINT16)(0x8100U + (UINT16)(y >> 3) * 0x140U + (UINT16)((y & 7U) << 1)),
-			               (UINT8 *)(UINT16)(0x8100U + (UINT16)((UINT8)(y - (d << 3)) >> 3) * 0x140U + (UINT16)((y & 7U) << 1)));
+		rows_move((UINT8)(16U + (d << 3)), 16U, (UINT8)((16U - d) << 3));
 	}
 	/* pass 0: the row under the cursor. 1: the other rows the move uncovered. */
 	for(pass = 0U; pass < 2U; pass++)
@@ -209,6 +222,7 @@ UINT8 list8_scroll(UINT16 old_offset, UINT16 show_offset, UINT16 file_select) __
 	list8_counter((UINT16)(show_offset + file_select));
 	return 1U;
 }
+#endif
 
 void Filename_loop(UINT32 shift,UINT16 show_offset,UINT16 file_select) __banked
 {
@@ -236,6 +250,9 @@ void Filename_loop(UINT32 shift,UINT16 show_offset,UINT16 file_select) __banked
 	UINT8 i;
 	static UINT16 orgtt = 0xeeee;
 	
+#ifndef LANG_ZH
+	if(!shift) scrolled8 = 0U;
+#endif
 	if(shift > timeout)
 	{
 		color(WHITE,BLACK,SOLID);	/* mod: the selected row is white on black (Bank_fun.c, Show_filename) */
@@ -252,6 +269,9 @@ void Filename_loop(UINT32 shift,UINT16 show_offset,UINT16 file_select) __banked
 			if(orgtt!= tt )
 			{	
 				orgtt = tt ;
+#ifndef LANG_ZH
+				scrolled8 = tt ? 1U : 0U;
+#endif
 				/* Ring window: render exactly Max_char visible characters. The old code
 				   concatenated into lfname_temp and used (128 - strlen(...)) as the strncpy
 				   length, which underflows for names longer than ~125 chars. */

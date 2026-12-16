@@ -49,44 +49,18 @@ static void mystrcat(char *dst,const char *src)
 	*p='\0';
 }
 
+extern void _ultoa(unsigned long value, char *string, unsigned char radix) __banked;
+
+/* Two digits or more */
 void _ultoa_0(unsigned long value, char *string, unsigned char radix)
 {
-	char tmp[33];
-
-	unsigned long i;
-	char *sp;	
-	char *tp = tmp;	
-	unsigned long v = value;
-
-	char temp;
-	
-	while (v || tp == tmp)
-	{
-		i = v % radix;
-		v = v / radix;
-		if (i < 10)
-		*tp++ = i+'0';
-		else
-		*tp++ = i + 'a' - 10;
-	}	
-
-	sp = string;
-
-	
-	while (tp > tmp)
-	*sp++ = *--tp;
-	*sp = 0;
-
-	
+	_ultoa(value, string, radix);		/* mod: modmisc.c's, without a division */
 	if(string[1]==0)
 	{
-		temp = string[0];
+		string[1]= string[0];
 		string[0]= '0';
-		string[1]= temp;
 		string[2]= 0;
 	}
-	
-	
 }
 // --------------------------------------------------------------------
 	
@@ -195,27 +169,10 @@ page1:		/* mod: the second page comes back here to draw the first again */
 	color(BLACK,WHITE,SOLID);
 	Draw_Text(UI_RTC_TIME, UI_LEN(UI_RTC_TIME), 0, 3);	
 
-	color(SEL_INK, SEL_PAPER, SOLID);
-	box(123,21,155,SET_BTN_Y1,M_FILL);
-	//color(BLACK,WHITE,SOLID);// text colour	
-	Draw_Text(UI_RTC_SET, UI_LEN(UI_RTC_SET), 16, 3);	
-
+	/* mod: the SET button and AUTO SAVE's box were drawn here too. update is 1
+	   below, so the loop's first pass draws them. */
 	color(BLACK,WHITE,SOLID);//
 	Draw_Text(UI_RTC_AUTOSAVE, UI_LEN(UI_RTC_AUTOSAVE), 0, 7);	
-#ifdef LANG_ZH
-	/* The checkbox is drawn in APA: 8x8 outline plus a 4x4 block when checked,
-	      same position as the English build. (zh_frame/zh_fill are box plus palette
-	      control; the English path keeps the original box code byte for byte.) */
-	zh_frame(130, 56, 138, 64);
-	if (autosave == 1) zh_fill_black(132, 58, 136, 62);
-#else
-	box(130,56,130+8,56+8,M_NOFILL);// empty AUTO SAVE box	
-	if(autosave==1){
-		color(DKGREY,DKGREY,SOLID);
-		box(130+2,56+2,130+6,56+6,M_FILL);
-	}	
-#endif
-	
 	/*
 	color(BLACK,WHITE,SOLID);//	
 	Draw_Text("GB BOY:", 7, 0, 9);			

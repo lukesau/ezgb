@@ -19,6 +19,7 @@
 #include "font12.h"
 #include "ezcfg.h"
 #include "list12.h"
+#include "rows.h"
 #include "plays.h"
 
 extern void fill_fast_rect(UINT8 x0, UINT8 y0, UINT8 x1, UINT8 y1, UINT8 bg) __banked;
@@ -101,45 +102,67 @@ static void row_draw(UINT16 n, UINT8 line, UINT8 selected, UINT8 from)
 	font12_draw(s, 0U, (UINT8)(LIST_Y + line * ROW_PITCH), selected ? F12_INVERSE : F12_NORMAL);
 }
 
+/* The character the selected row's name was last scrolled to, $FF when it has
+   not moved (list12_loop) */
+static UINT8 scrolled = 0xFFU;
+
+/* The row the cursor leaves, entry n: recolored, or drawn when its name is
+   not at its start */
+static void row_plain(UINT16 n, UINT8 line)
+{
+	if(scrolled && (scrolled != 0xFFU)) row_draw(n, line, 0U, 0U);
+	else row_recolor((UINT8)(LIST_Y + line * ROW_PITCH), ROW_PITCH, 0U);
+}
+
 /* The position in the folder, at the right of the tab strip: n/total when
    total/total fits right of HELP, else n alone. Which it is, and where it
    starts, hold for the whole folder, so the number does not move and the
    total does not come and go. */
+static UINT8 count_x;			/* where the number starts */
+static UINT8 count_both;		/* n/total, not n alone */
+
 static void counter(UINT16 n)
 {
 	UINT8 s[12];
 	UINT8 len;
-	UINT8 w;
-	UINT8 both = 1U;
 
-	_ultoa((unsigned long)game_folder_total, (char *)s, 10u);
-	len = (UINT8)strlen((char *)s);
-	s[len] = '/';
-	_ultoa((unsigned long)game_folder_total, (char *)s + len + 1U, 10u);
-	w = font12_end(s, 0U);
-	if(w > 44U)
-	{
-		both = 0U;
-		s[len] = 0U;			/* the total alone is as wide as any number */
-		w = font12_end(s, 0U);
-	}
 	_ultoa((unsigned long)n + 1UL, (char *)s, 10u);
-	if(both)
+	if(count_both)
 	{
 		len = (UINT8)strlen((char *)s);
 		s[len] = '/';
 		_ultoa((unsigned long)game_folder_total, (char *)s + len + 1U, 10u);
 	}
-	/* clear the field, then the text from the folder's x */
-	{
-		/* not a literal: font12.c is in another bank and would read its own
-		   bytes at this one's address */
-		UINT8 none[1];
+	font12_draw(s, count_x, 0U, F12_NORMAL);	/* painted to the screen's edge */
+}
 
-		none[0] = 0U;
-		font12_draw(none, 116U, 0U, F12_NORMAL);
+/* For a page drawn whole: its place found again and what is left of it
+   cleared, then the number */
+static void counter_new(UINT16 n)
+{
+	UINT8 s[12];
+	UINT8 len;
+	UINT8 w;
+
+	_ultoa((unsigned long)game_folder_total, (char *)s, 10u);
+	len = (UINT8)strlen((char *)s);
+	s[len] = '/';
+	memcpy(s + len + 1U, s, len);
+	s[len + len + 1U] = 0U;
+	w = font12_end(s, 0U);
+	count_both = 1U;
+	if(w > 44U)
+	{
+		count_both = 0U;
+		s[len] = 0U;			/* the total alone is as wide as any number */
+		w = font12_end(s, 0U);
 	}
-	font12_draw(s, (UINT8)(160U - w), 0U, F12_NORMAL);
+	count_x = (UINT8)(160U - w);
+	/* not a literal: font12.c is in another bank and would read its own
+	   bytes at this one's address */
+	s[0] = 0U;
+	font12_draw(s, 116U, 0U, F12_NORMAL);
+	counter(n);
 }
 
 /* DrawGB for the 12px font. The strip is the 12 pixel rows from y 0 with a
@@ -201,30 +224,21 @@ void list12_show(UINT16 show_offset, UINT16 file_select) __banked
 	/* the row under the cursor first: it is what is being looked for, and
 	   the rest of the page takes a while */
 	if((UINT8)file_select < (UINT8)need) row_draw((UINT16)(show_offset + file_select), (UINT8)file_select, 1U, 0U);
-	counter((UINT16)(show_offset + file_select));
+	counter_new((UINT16)(show_offset + file_select));
 	for(line = 0U; line < (UINT8)need; line++)
 		if(line != (UINT8)file_select) row_draw((UINT16)(show_offset + line), line, 0U, 0U);
 }
 
-void vram_copy_line(UINT8 *dst, UINT8 *src);	/* vram_put.s */
-
-static UINT8 *line_at(UINT8 y)
-{
-	return (UINT8 *)(UINT16)(0x8100U + (UINT16)(y >> 3) * 0x140U + (UINT16)((y & 7U) << 1));
-}
-
 /* The list scrolled from old_offset to show_offset with the cursor on its
    row (the top one going up, the bottom one going down), a full page on
-   screen. The rows that stay are moved in VRAM, which is a fifth of the
-   time drawing them takes. The row the cursor was on is drawn plain
+   screen. The rows that stay are moved in VRAM (rows.c), which is a fifth
+   of the time drawing them takes. The row the cursor was on is drawn plain
    before the move, so the highlight is never on two rows; then the row
    under the cursor is drawn and the other rows the move uncovered. */
 void list12_scroll(UINT16 old_offset, UINT16 show_offset, UINT16 file_select) __banked
 {
 	UINT8 sel = (UINT8)file_select;
 	UINT8 d;
-	UINT8 n;
-	UINT8 y;
 	UINT8 r;
 
 	if(show_offset > old_offset)
@@ -235,9 +249,8 @@ void list12_scroll(UINT16 old_offset, UINT16 show_offset, UINT16 file_select) __
 			list12_show(show_offset, file_select);
 			return;
 		}
-		row_draw((UINT16)(old_offset + sel), sel, 0U, 0U);
-		n = (UINT8)((LIST12_ROWS - d) * ROW_PITCH);
-		for(y = LIST_Y; n; n--, y++) vram_copy_line(line_at(y), line_at((UINT8)(y + d * ROW_PITCH)));
+		row_plain((UINT16)(old_offset + sel), sel);
+		rows_move(LIST_Y, (UINT8)(LIST_Y + d * ROW_PITCH), (UINT8)((LIST12_ROWS - d) * ROW_PITCH));
 		row_draw((UINT16)(show_offset + sel), sel, 1U, 0U);
 		counter((UINT16)(show_offset + sel));
 		for(r = (UINT8)(sel - d + 1U); r < sel; r++) row_draw((UINT16)(show_offset + r), r, 0U, 0U);
@@ -249,10 +262,8 @@ void list12_scroll(UINT16 old_offset, UINT16 show_offset, UINT16 file_select) __
 		list12_show(show_offset, file_select);
 		return;
 	}
-	row_draw(old_offset, 0U, 0U, 0U);
-	n = (UINT8)((LIST12_ROWS - d) * ROW_PITCH);
-	for(y = (UINT8)(LIST_Y + LIST12_ROWS * ROW_PITCH - 1U); n; n--, y--)
-		vram_copy_line(line_at(y), line_at((UINT8)(y - d * ROW_PITCH)));
+	row_plain(old_offset, 0U);
+	rows_move((UINT8)(LIST_Y + d * ROW_PITCH), LIST_Y, (UINT8)((LIST12_ROWS - d) * ROW_PITCH));
 	row_draw(show_offset, 0U, 1U, 0U);
 	counter(show_offset);
 	for(r = 1U; r < d; r++) row_draw((UINT16)(show_offset + r), r, 0U, 0U);
@@ -264,8 +275,8 @@ void list12_refresh(UINT16 show_offset, UINT16 file_select, UINT8 updown) __bank
 	UINT8 sel = (UINT8)file_select;
 	UINT8 was = (updown == 2U) ? (UINT8)(sel - 1U) : (UINT8)(sel + 1U);
 
-	row_draw((UINT16)(show_offset + was), was, 0U, 0U);
-	row_draw((UINT16)(show_offset + sel), sel, 1U, 0U);
+	row_plain((UINT16)(show_offset + was), was);
+	row_recolor((UINT8)(LIST_Y + sel * ROW_PITCH), ROW_PITCH, 1U);
 	counter((UINT16)(show_offset + sel));
 }
 
@@ -273,7 +284,6 @@ void list12_refresh(UINT16 show_offset, UINT16 file_select, UINT8 updown) __bank
    one character every five frames */
 void list12_loop(UINT32 shift, UINT16 show_offset, UINT16 file_select) __banked
 {
-	static UINT8 last = 0xFFU;
 	UINT8 s[FONT12_MAX + 1U];
 	FM_FILE_FS *e;
 	UINT8 shown;
@@ -282,7 +292,7 @@ void list12_loop(UINT32 shift, UINT16 show_offset, UINT16 file_select) __banked
 
 	if(shift <= 30UL)
 	{
-		last = 0xFFU;
+		scrolled = 0xFFU;
 		return;
 	}
 	e = entry((UINT16)(show_offset + file_select));
@@ -293,8 +303,8 @@ void list12_loop(UINT32 shift, UINT16 show_offset, UINT16 file_select) __banked
 	if((shown <= NAME_MAX) && (font12_fit(s, 0U) == (UINT8)(shown + 1U))) return;
 
 	from = (UINT8)(((shift - 30UL) / 5UL) % (UINT32)(shown + 3U));
-	if(from == last) return;
-	last = from;
+	if(from == scrolled) return;
+	scrolled = from;
 	/* from 0 is the name from its start, which row_draw takes as "not
 	   scrolling": the row then ends with the name, which is what it showed
 	   before the scroll began */
@@ -391,22 +401,23 @@ static const UINT8 clk_sep6[4] = {24U, 42U, 78U, 96U};
 static UINT8 clk_old[6];
 static UINT8 clk_hot;
 
+static UINT8 clk_new;
+
 void clock12_reset(void) __banked
 {
-	const UINT8 *sx = (ui_font == 1U) ? clk_sep12 : clk_sep6;
-	UINT8 s[2];
-	UINT8 i;
+	clk_new = 1U;
+}
 
-	s[1] = 0U;
-	s[0] = 0U;
-	font12_draw(s, 0U, 40U, F12_NORMAL);		/* the line, cleared */
-	for(i = 0U; i < 4U; i++)
-	{
-		s[0] = (i < 2U) ? '/' : ':';
-		font12_field(s, sx[i], 40U, F12_NORMAL, (UINT8)(sx[i] + 6U));
-	}
-	for(i = 0U; i < 6U; i++) clk_old[i] = 0xFFU;
-	clk_hot = 0xFFU;
+/* v as two digits at s, the first at pixel x */
+static void clock_digits(UINT8 *s, UINT8 *xs, UINT8 v, UINT8 x, UINT8 dw)
+{
+	UINT8 d;
+
+	for(d = '0'; v >= 10U; v -= 10U) d++;
+	s[0] = d;
+	s[1] = (UINT8)('0' + v);
+	xs[0] = x;
+	xs[1] = (UINT8)(x + dw);
 }
 
 void clock12(const UINT8 *t, UINT8 bcd, UINT8 hot) __banked
@@ -414,34 +425,61 @@ void clock12(const UINT8 *t, UINT8 bcd, UINT8 hot) __banked
 	static const UINT8 idx[6] = {6U, 5U, 3U, 2U, 1U, 0U};
 	static const UINT8 mask[6] = {0xFFU, 0x1FU, 0x3FU, 0x3FU, 0x7FU, 0x7FU};
 	const UINT8 *fx = (ui_font == 1U) ? clk_x12 : clk_x6;
+	const UINT8 *sx = (ui_font == 1U) ? clk_sep12 : clk_sep6;
 	UINT8 dw = (ui_font == 1U) ? 9U : 6U;		/* a digit's advance */
-	UINT8 s[5];
+	UINT8 s[19];
+	UINT8 xs[18];
+	UINT8 v[6];
 	UINT8 i;
-	UINT8 v;
+	UINT8 x;
 	UINT8 n;
 
 	for(i = 0U; i < 6U; i++)
 	{
-		v = t[idx[i]];
+		x = t[idx[i]];
 		if(bcd)
 		{
-			v &= mask[i];
-			v = (UINT8)((v & 0x0FU) + (v >> 4) * 10U);
+			x &= mask[i];
+			n = x >> 4;
+			x = (UINT8)((x & 0x0FU) + (n << 3) + (n << 1));
 		}
-		if((v == clk_old[i]) && ((i == hot) == (i == clk_hot))) continue;
-		clk_old[i] = v;
+		v[i] = x;
+	}
+	if(clk_new)
+	{
+		/* the page was drawn: the line in one go, where eleven fields one
+		   by one took a quarter of a second */
+		clk_new = 0U;
+		clk_hot = 0xFFU;
+		clock_digits(s, xs, 20U, fx[0], dw);
+		clock_digits(s + 2U, xs + 2U, v[0], (UINT8)(fx[0] + dw + dw), dw);
+		for(i = 1U; i < 6U; i++) clock_digits(s + 2U + i + i, xs + 2U + i + i, v[i], fx[i], dw);
+		for(i = 0U; i < 4U; i++)
+		{
+			s[14U + i] = (i < 2U) ? '/' : ':';
+			xs[14U + i] = sx[i];
+		}
+		s[18] = 0U;
+		font12_at(s, xs, 40U, F12_NORMAL);
+		for(i = 0U; i < 6U; i++) clk_old[i] = v[i];
+	}
+	for(i = 0U; i < 6U; i++)
+	{
+		if((v[i] == clk_old[i]) && ((i == hot) == (i == clk_hot))) continue;
+		clk_old[i] = v[i];
+		x = fx[i];
 		n = 0U;
 		if(i == 0U)
 		{
-			s[n++] = '2';
-			s[n++] = '0';
+			clock_digits(s, xs, 20U, x, dw);
+			n = 2U;
 		}
-		s[n++] = (UINT8)('0' + v / 10U);
-		s[n++] = (UINT8)('0' + v % 10U);
+		clock_digits(s + n, xs, v[i], x, dw);
+		n += 2U;
 		s[n] = 0U;
 		/* the field ends where its last digit's ink does */
-		font12_field(s, fx[i], 40U, (i == hot) ? F12_INVERSE : F12_NORMAL,
-		             (UINT8)(fx[i] + n * dw - ((ui_font == 1U) ? 2U : 0U)));
+		font12_field(s, x, 40U, (i == hot) ? F12_INVERSE : F12_NORMAL,
+		             (UINT8)(x + n * dw - ((ui_font == 1U) ? 2U : 0U)));
 	}
 	clk_hot = hot;
 }
@@ -496,21 +534,17 @@ void recent12_show(UINT8 count, UINT8 sel) __banked
    does. */
 void recent12_move(UINT8 count, UINT8 old, UINT8 sel) __banked
 {
-	UINT8 n = (RECENT12_ROWS - 1U) * ROW_PITCH;
-	UINT8 y;
-
 	(void)count;
 	recent12_row(old, F12_NORMAL, 0U);
 	if(sel < recent_top)
 	{
 		recent_top = sel;
-		for(y = (UINT8)(LIST_Y + RECENT12_ROWS * ROW_PITCH - 1U); n; n--, y--)
-			vram_copy_line(line_at(y), line_at((UINT8)(y - ROW_PITCH)));
+		rows_move(LIST_Y + ROW_PITCH, LIST_Y, (RECENT12_ROWS - 1U) * ROW_PITCH);
 	}
 	else if(sel >= (UINT8)(recent_top + RECENT12_ROWS))
 	{
 		recent_top++;
-		for(y = LIST_Y; n; n--, y++) vram_copy_line(line_at(y), line_at((UINT8)(y + ROW_PITCH)));
+		rows_move(LIST_Y, LIST_Y + ROW_PITCH, (RECENT12_ROWS - 1U) * ROW_PITCH);
 	}
 	recent12_row(sel, F12_INVERSE, 0U);
 }

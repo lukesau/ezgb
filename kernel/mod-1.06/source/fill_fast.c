@@ -37,7 +37,7 @@ void vram_put2(UINT8 *dst, UINT16 planes);
 /* mod: a tile row of the screen (20 tiles, $140 bytes) set to v, the same in
    both planes: 16 batches of 20 writes, each from the start of mode 0 with
    interrupts off. A batch is 40 cycles; mode 0 and the mode 2 after it are
-   71. The wait is vram_copy_line's (vram_put.s has why a batch from line 143
+   71. The wait is blit_cols's (font12.c has why a batch from line 143
    on waits with interrupts on). A full clear takes two frames and a bit,
    where a wait for every two bytes took twenty. */
 static void fill_row(UINT8 *dst, UINT8 v) __naked __sdcccall(0)
