@@ -105,7 +105,9 @@ UINT8 Read_SD_sectors(UINT32 address,UINT8 count,UINT8* SDbuffer)__banked
 				break;				/* do not keep half of a multi-block round */
 
 			len = (UINT16)blocks << 9;					/* bytes of this round, not of the whole request */
-			get_data(SDbuffer + ((UINT16)i << 9),SD_rwAddress,len);		/* i<=3 (count<=4 above), so no overflow */
+			/* mod: was get_data, which is for VRAM: it waits for the LCD before
+			   every byte, 8 ms a sector where this is under 3 */
+			memcpy(SDbuffer + ((UINT16)i << 9),SD_rwAddress,len);		/* i<=3 (count<=4 above), so no overflow */
 		}
 
 		hw_sd_control(0);
