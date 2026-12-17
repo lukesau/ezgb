@@ -72,4 +72,7 @@ The 1.06 mod kernel limits the length of a load's runs on an FW6 without a
 mod version only, so FW7 gets whole clusters, EZ Flash's and the mod's
 ([psram-map.md](../../docs/psram-map.md#marks-from-stage1)).
 
-Neither EZ Flash's FW7 nor the mod has been run on a cart here yet.
+On a cart (2026-12-16), with a card of 32 KB clusters and the 1.06 mod 1.3
+kernel, which puts no limit on FW7, two test ROMs that check every byte of
+themselves loaded whole, and Space Invaders runs, which FW6 as EZ Flash
+released it loads wrong. EZ Flash's FW7 has not been run on a cart here.
