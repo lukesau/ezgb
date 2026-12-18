@@ -1,0 +1,691 @@
+; SPDX-License-Identifier: AGPL-3.0-only
+; Copyright (C) Luke Esau.
+;
+; Page switch test for the EZ Flash Jr (README.md). An MBC5 game with
+; 32 KB of save RAM whose code, in several ROM banks, reads and writes the
+; save RAM right after an instruction fetched from ROM, in single and in
+; double speed, and counts what goes wrong.
+
+DEF rP1    EQU $FF00
+DEF rLCDC  EQU $FF40
+DEF rLY    EQU $FF44
+DEF rBGP   EQU $FF47
+DEF rKEY1  EQU $FF4D
+DEF rVBK   EQU $FF4F
+DEF rBCPS  EQU $FF68
+DEF rBCPD  EQU $FF69
+DEF rIF    EQU $FF0F
+DEF rIE    EQU $FFFF
+
+DEF NBANKS EQU 6
+DEF ROW_1X EQU 2
+DEF ROW_2X EQU 10
+
+; columns of a row
+DEF C_RD EQU 0          ; read from ROM code, written from RAM code
+DEF C_WR EQU 1          ; written from ROM code, read from RAM code
+DEF C_FE EQU 2          ; the instruction after a save RAM access came from another bank
+DEF C_CO EQU 3          ; a write from ROM code changed the other half of the save RAM
+
+SECTION "vars", HRAM
+hCgb:      db
+hPass:     dw
+hErr:      dw           ; mismatches of the verify that just ran
+hSpeed:    db           ; 0 single, 1 double
+hIdx:      db           ; index into Banks
+hBank:     db
+hR:        db           ; the RAM bank under test, 0 or 2
+hFail:     db
+hFirst:    db           ; 0 none, 1 caught by Mismatch, 2 its context is filled in
+hFAddr:    dw           ; high byte first
+hFGot:     db
+hFExp:     db
+hFKind:    db
+hFSpeed:   db
+hFBank:    db
+hKind:     db
+hTmp:      dw
+
+SECTION "wram", WRAM0[$C000]
+wLine:     ds 20
+wAcc:      ds 2 * NBANKS * 4 * 2
+
+SECTION "rst38", ROM0[$0038]
+    jr @                ; $FF fetched as an instruction: stop here
+
+SECTION "entry", ROM0[$0100]
+    nop
+    jp Start
+    ds $150 - @, 0
+
+SECTION "main", ROM0[$0150]
+Banks:
+    db 1, 3, 5, 9, 17, 31
+
+Start:
+    di
+    ld sp, $DFF0
+    cp $11
+    ld a, 0
+    jr nz, .dmg
+    inc a
+.dmg
+    ldh [hCgb], a
+    xor a
+    ldh [rIE], a
+    ldh [rIF], a
+    ldh [hPass], a
+    ldh [hPass + 1], a
+    ldh [hFail], a
+    ldh [hFirst], a
+    ; the screen: off in VBlank, font, map, colors, on
+.wv ldh a, [rLY]
+    cp 144
+    jr nz, .wv
+    xor a
+    ldh [rLCDC], a
+    ld hl, $8000
+    ld bc, $1800
+    call Clear
+    ld hl, Font
+    ld de, $8000 + $20 * 16
+    ld bc, FontEnd - Font
+.font
+    ld a, [hli]
+    ld [de], a
+    inc de
+    ld [de], a
+    inc de
+    dec bc
+    ld a, b
+    or c
+    jr nz, .font
+    ldh a, [hCgb]
+    or a
+    jr z, .map
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, $9800
+    ld bc, $0400
+    call Clear
+    xor a
+    ldh [rVBK], a
+    ld a, $80
+    ldh [rBCPS], a
+    ld hl, Colors
+    ld b, 8
+.col
+    ld a, [hli]
+    ldh [rBCPD], a
+    dec b
+    jr nz, .col
+.map
+    ld hl, $9800
+    ld bc, $0400
+    ld a, ' '
+    call Fill
+    ld a, $E4
+    ldh [rBGP], a
+    ld a, $91
+    ldh [rLCDC], a
+    ; the RAM code, and the counters
+    ld hl, RamCode
+    ld de, RamCodeRun
+    ld bc, RamCodeEnd - RamCode
+.cp ld a, [hli]
+    ld [de], a
+    inc de
+    dec bc
+    ld a, b
+    or c
+    jr nz, .cp
+    ld hl, wAcc
+    ld bc, 2 * NBANKS * 4 * 2
+    call Clear
+    ld a, $0A
+    ld [$0000], a       ; save RAM on
+    xor a
+    ld [$3000], a
+    ; the fixed text
+    ld hl, TxtTitle
+    xor a
+    call PutText
+    ld hl, TxtHead1
+    ld a, ROW_1X - 1
+    call PutText
+    ld hl, TxtHead2
+    ld a, ROW_2X - 1
+    call PutText
+    ldh a, [hCgb]
+    or a
+    jr nz, Pass
+    ld hl, TxtNoGbc
+    ld a, ROW_2X
+    call PutText
+
+Pass:
+    xor a
+    ldh [hSpeed], a
+.speed
+    call SetSpeed
+    xor a
+    ldh [hIdx], a
+.bank
+    ldh a, [hIdx]
+    ld e, a
+    ld d, 0
+    ld hl, Banks
+    add hl, de
+    ld a, [hl]
+    ldh [hBank], a
+    ld a, '*'
+    call PutRow          ; the row being run
+    xor a
+    ldh [hR], a
+    call Combo
+    ld a, 2
+    ldh [hR], a
+    call Combo
+    ld a, ' '
+    call PutRow
+    ldh a, [hIdx]
+    inc a
+    ldh [hIdx], a
+    cp NBANKS
+    jr nz, .bank
+    ldh a, [hCgb]
+    or a
+    jr z, .done
+    ldh a, [hSpeed]
+    inc a
+    ldh [hSpeed], a
+    cp 2
+    jr nz, .speed
+.done
+    xor a
+    ldh [hSpeed], a
+    call SetSpeed
+    ld hl, hPass
+    inc [hl]
+    jr nz, .nc
+    inc hl
+    inc [hl]
+.nc call PutFoot
+    jp Pass
+
+; One ROM bank against one half of the save RAM (hR, and hR ^ 2 the other).
+Combo:
+    ; read: pattern A written from RAM code, read back from the ROM bank
+    ldh a, [hR]
+    ld [$4000], a
+    call RamFillA
+    ld a, 'R'
+    ldh [hKind], a
+    call ClrErr
+    ldh a, [hBank]
+    ld [$2000], a
+    ld bc, 0
+    ld de, 0
+    call RomVerifyA
+    call AddStale
+    ld a, C_RD
+    call AddErr
+    ; write: pattern A in the other half, then pattern B from the ROM bank
+    ldh a, [hR]
+    xor 2
+    ld [$4000], a
+    call RamFillA
+    ldh a, [hR]
+    ld [$4000], a
+    ldh a, [hBank]
+    ld [$2000], a
+    ld bc, 0
+    ld de, 0
+    call RomFillB
+    call AddStale
+    ld a, 'W'
+    ldh [hKind], a
+    call ClrErr
+    call RamVerifyB
+    ld a, C_WR
+    call AddErr
+    ; and the other half must still hold pattern A
+    ldh a, [hR]
+    xor 2
+    ld [$4000], a
+    ld a, 'C'
+    ldh [hKind], a
+    call ClrErr
+    call RamVerifyA
+    ld a, C_CO
+    jp AddErr
+
+ClrErr:
+    xor a
+    ldh [hErr], a
+    ldh [hErr + 1], a
+    ret
+
+; hl = this row's counter for column a
+AccPtr:
+    add a
+    ld e, a
+    ldh a, [hSpeed]
+    or a
+    ld a, 0
+    jr z, .s
+    ld a, NBANKS
+.s  ld d, a
+    ldh a, [hIdx]
+    add d
+    add a
+    add a
+    add a
+    add e
+    ld e, a
+    ld d, 0
+    ld hl, wAcc
+    add hl, de
+    ret
+
+; Add hErr to column a, up to $FFF.
+AddErr:
+    call AccPtr
+    ldh a, [hErr]
+    ld e, a
+    ldh a, [hErr + 1]
+    ld d, a
+    or e
+    ret z
+    ld a, 1
+    ldh [hFail], a
+    ldh a, [hFirst]
+    dec a
+    jr nz, AddDE
+    ld a, 2
+    ldh [hFirst], a
+    ldh a, [hKind]
+    ldh [hFKind], a
+    ldh a, [hSpeed]
+    ldh [hFSpeed], a
+    ldh a, [hBank]
+    ldh [hFBank], a
+AddDE:
+    ld a, [hl]
+    add e
+    ld e, a
+    inc hl
+    ld a, [hl]
+    adc d
+    ld d, a
+    cp $10
+    jr c, .ok
+    ld de, $0FFF
+.ok ld [hl], d
+    dec hl
+    ld [hl], e
+    ret
+
+; After a ROM routine: de counts the fetches that came from bank 1, bc those
+; from bank 3. With the page left at the save RAM's, a fetch reads bank 1 for
+; RAM bank 0 and bank 3 for RAM bank 2. A bank that is its own source has no
+; page change and is not counted.
+AddStale:
+    ldh a, [hR]
+    or a
+    ldh a, [hBank]
+    jr z, .r0
+    cp 3
+    ret z
+    ld d, b
+    ld e, c
+    jr .add
+.r0 cp 1
+    ret z
+.add
+    ld a, d
+    or e
+    ret z
+    ld a, 1
+    ldh [hFail], a
+    push de
+    ld a, C_FE
+    call AccPtr
+    pop de
+    jr AddDE
+
+; Single or double speed, as hSpeed says.
+SetSpeed:
+    ldh a, [hCgb]
+    or a
+    ret z
+    ldh a, [rKEY1]
+    rlca
+    and 1
+    ld b, a
+    ldh a, [hSpeed]
+    cp b
+    ret z
+    ld a, $30
+    ldh [rP1], a
+    ld a, 1
+    ldh [rKEY1], a
+    stop
+    ret
+
+Clear:
+    xor a
+Fill:
+    ld d, a
+.l  ld a, d
+    ld [hli], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .l
+    ret
+
+; ---- the screen
+; wLine to row a, in VBlank
+PutLine:
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, $9800
+    add hl, de
+    ld de, wLine
+.w  ldh a, [rLY]
+    cp 144
+    jr nz, .w
+    ld b, 20
+.c  ld a, [de]
+    ld [hli], a
+    inc de
+    dec b
+    jr nz, .c
+    ret
+
+; the 20 characters at hl to row a
+PutText:
+    push af
+    ld de, wLine
+    ld b, 20
+.c  ld a, [hli]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .c
+    pop af
+    jr PutLine
+
+Hex2:
+    push af
+    swap a
+    call Hex1
+    pop af
+Hex1:
+    and $0F
+    add '0'
+    cp '9' + 1
+    jr c, .d
+    add 'A' - '9' - 1
+.d  ld [de], a
+    inc de
+    ret
+
+; This bank's row, with the character a in the last column.
+PutRow:
+    ld [wLine + 19], a
+    xor a
+    call AccPtr
+    ld de, wLine
+    ldh a, [hBank]
+    call Hex2
+    ld b, 4
+.col
+    ld a, ' '
+    ld [de], a
+    inc de
+    ld a, [hli]
+    ld c, a
+    ld a, [hli]
+    call Hex1
+    ld a, c
+    call Hex2
+    dec b
+    jr nz, .col
+    ld a, ' '
+    ld [de], a
+    ldh a, [hSpeed]
+    or a
+    ld b, ROW_1X
+    jr z, .r
+    ld b, ROW_2X
+.r  ldh a, [hIdx]
+    add b
+    jp PutLine
+
+; "PASS 0003  ALL OK" and the first error
+PutFoot:
+    ld hl, TxtOk
+    ldh a, [hFail]
+    or a
+    jr z, .t
+    ld hl, TxtFail
+.t  ld de, wLine
+    ld b, 20
+.c  ld a, [hli]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .c
+    ld de, wLine + 5
+    ldh a, [hPass + 1]
+    call Hex2
+    ldh a, [hPass]
+    call Hex2
+    ld a, 16
+    call PutLine
+    ldh a, [hFirst]
+    cp 2
+    ret nz
+    ; "W 2X 1F A1C3 5A/A5": kind, speed, bank, address, read/expected
+    ld hl, wLine
+    ld bc, 20
+    ld a, ' '
+    call Fill
+    ld de, wLine
+    ldh a, [hFKind]
+    ld [de], a
+    inc de
+    inc de
+    ldh a, [hFSpeed]
+    add '1'
+    ld [de], a
+    inc de
+    ld a, 'X'
+    ld [de], a
+    inc de
+    inc de
+    ldh a, [hFBank]
+    call Hex2
+    inc de
+    ldh a, [hFAddr]
+    call Hex2
+    ldh a, [hFAddr + 1]
+    call Hex2
+    inc de
+    ldh a, [hFGot]
+    call Hex2
+    ld a, '/'
+    ld [de], a
+    inc de
+    ldh a, [hFExp]
+    call Hex2
+    ld a, 17
+    jp PutLine
+
+TxtTitle: db "PAGE SWITCH TEST 1.0"
+TxtHead1: db "1X  RD  WR  FE  CO  "
+TxtHead2: db "2X  RD  WR  FE  CO  "
+TxtNoGbc: db "   NEEDS A GBC      "
+TxtOk:    db "PASS 0000  ALL OK   "
+TxtFail:  db "PASS 0000  FAILED   "
+Colors:   db $FF, $7F, $FF, $7F, $00, $00, $00, $00
+
+Font:
+INCLUDE "font.inc"
+FontEnd:
+
+; ---- the test loops
+;
+; The pattern of a byte is (h rotated left) xor l, complemented for B.
+; \1 a suffix for the labels
+; \2 the instruction after each save RAM access: nop, or the counter of a
+;    bank that other banks' fetches can land in (inc de in bank 1, inc bc
+;    in bank 3)
+; \3 \4 the pattern's last step in the fill and in the verify (nop or cpl)
+MACRO FILL
+Fill\1:
+    ld hl, $A000
+.loop
+    ld a, h
+    rlca
+    xor l
+    \3
+    ld [hl], a
+    \2
+    inc hl
+    ld a, h
+    cp $C0
+    jr nz, .loop
+    ret
+ENDM
+
+MACRO VERIFY
+Verify\1:
+    ld hl, $A000
+.loop
+    ld a, h
+    rlca
+    xor l
+    \4
+    cp [hl]
+    \2
+    call nz, Mismatch
+    inc hl
+    ld a, h
+    cp $C0
+    jr nz, .loop
+    ret
+ENDM
+
+; The same code in each test bank, behind a table so the entries are at one
+; address in all of them.
+MACRO TESTBANK
+SECTION "test\1", ROMX[$4000], BANK[\1]
+    jp FillA\1
+    jp FillB\1
+    jp VerifyA\1
+    jp VerifyB\1
+    FILL A\1, \2, nop, nop
+    FILL B\1, \2, \3, cpl
+    VERIFY A\1, \2, nop, \4
+    VERIFY B\1, \2, cpl, cpl
+ENDM
+
+DEF RomFillA   EQU $4000
+DEF RomFillB   EQU $4003
+DEF RomVerifyA EQU $4006
+DEF RomVerifyB EQU $4009
+
+    TESTBANK 1, inc de, cpl, nop
+    TESTBANK 3, inc bc, cpl, nop
+IF DEF(FAULT)
+    TESTBANK 5, nop, nop, nop       ; writes pattern A for B: WR
+    TESTBANK 9, nop, cpl, cpl       ; expects the wrong pattern: RD
+    TESTBANK 17, inc de, cpl, nop   ; counts every fetch: FE
+SECTION "test31", ROMX[$4000], BANK[31]
+    jp FillA31
+    jp BadFill                      ; writes the other half too: CO
+    jp VerifyA31
+    jp VerifyB31
+    FILL A31, nop, nop, nop
+    FILL B31, nop, cpl, cpl
+    VERIFY A31, nop, nop, nop
+    VERIFY B31, nop, cpl, cpl
+BadFill:
+    call FillB31
+    ldh a, [hR]
+    xor 2
+    ld [$4000], a
+    call FillB31
+    ldh a, [hR]
+    ld [$4000], a
+    ret
+ELSE
+    TESTBANK 5, nop, cpl, nop
+    TESTBANK 9, nop, cpl, nop
+    TESTBANK 17, nop, cpl, nop
+    TESTBANK 31, nop, cpl, nop
+ENDC
+
+; ---- the RAM code: the same loops run from work RAM, where no fetch
+; touches the cart, so the page stays at the save RAM's. Each entry reads
+; the save RAM once first and waits, since that read is what changes the
+; page.
+SECTION "ramcode", ROM0
+RamCode:
+LOAD "ramcode run", WRAM0[$C800]
+RamCodeRun:
+RamFillA:
+    call Settle
+    jp FillAw
+RamVerifyA:
+    call Settle
+    jp VerifyAw
+RamVerifyB:
+    call Settle
+    jp VerifyBw
+Settle:
+    ld a, [$A000]
+    ld b, 16
+.l  dec b
+    jr nz, .l
+    ret
+    FILL Aw, nop, nop, nop
+    VERIFY Aw, nop, nop, nop
+    VERIFY Bw, nop, cpl, cpl
+; a = expected, hl = the address. The byte is read again for the record.
+Mismatch:
+    push hl
+    push bc
+    ld b, a
+    ldh a, [hFirst]
+    or a
+    jr nz, .cnt
+    ld a, b
+    ldh [hFExp], a
+    ld a, [hl]
+    ldh [hFGot], a
+    ld a, h
+    ldh [hFAddr], a
+    ld a, l
+    ldh [hFAddr + 1], a
+    ld a, 1
+    ldh [hFirst], a
+.cnt
+    ld hl, hErr
+    inc [hl]
+    jr nz, .x
+    inc hl
+    inc [hl]
+.x  pop bc
+    pop hl
+    ret
+ENDL
+RamCodeEnd:

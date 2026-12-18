@@ -29,6 +29,7 @@ Slots A and B are both stage0: two configurations of the same chip.
 | `fw7/` | the modules where FW7 differs from FW6, the same way ([README](fw7/README.md)) |
 | `updater/` | the firmware updater's program in C, FW4's and FW5-0918's, identical to stock ([README](updater/README.md)) |
 | `flash-read.psm`, `sd-recover-fw5-0918.psm`, `run-limit-fw6.psm` | our patches to the PicoBlaze's programs |
+| `test-roms/` | Game Boy programs that test the cart: the [page switch test](test-roms/page-switch/README.md) |
 | `sim/` | the whole design as simulatable Verilog, with models of the flash, the SD card and the Game Boy bus |
 | `netlist/` | scripts from the analysis of the netlist |
 | `lib/` | Verilog for the FPGA's primitives |
