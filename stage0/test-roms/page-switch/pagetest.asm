@@ -20,6 +20,9 @@ DEF rIE    EQU $FFFF
 DEF NBANKS EQU 6
 DEF ROW_1X EQU 2
 DEF ROW_2X EQU 10
+DEF ROW_RAM EQU 8
+DEF LOGMAX EQU 16
+DEF LOGREC EQU 9        ; kind, speed, bank, address, expected, three reads
 
 ; columns of a row
 DEF C_RD EQU 0          ; read from ROM code, written from RAM code
@@ -36,19 +39,18 @@ hIdx:      db           ; index into Banks
 hBank:     db
 hR:        db           ; the RAM bank under test, 0 or 2
 hFail:     db
-hFirst:    db           ; 0 none, 1 caught by Mismatch, 2 its context is filled in
-hFAddr:    dw           ; high byte first
-hFGot:     db
-hFExp:     db
-hFKind:    db
-hFSpeed:   db
-hFBank:    db
 hKind:     db
+hDrawn:    db           ; records of the log that are on the screen
+hMap:      db           ; high byte of the tile map PutLine writes
 hTmp:      dw
 
 SECTION "wram", WRAM0[$C000]
 wLine:     ds 20
 wAcc:      ds 2 * NBANKS * 4 * 2
+wRam:      ds 2 * 2     ; errors with no ROM code involved, per speed
+wLogN:     db
+wLogPtr:   dw
+wLog:      ds LOGMAX * LOGREC
 
 SECTION "rst38", ROM0[$0038]
     jr @                ; $FF fetched as an instruction: stop here
@@ -77,7 +79,9 @@ Start:
     ldh [hPass], a
     ldh [hPass + 1], a
     ldh [hFail], a
-    ldh [hFirst], a
+    ldh [hDrawn], a
+    ld a, $98
+    ldh [hMap], a
     ; the screen: off in VBlank, font, map, colors, on
 .wv ldh a, [rLY]
     cp 144
@@ -106,7 +110,7 @@ Start:
     ld a, 1
     ldh [rVBK], a
     ld hl, $9800
-    ld bc, $0400
+    ld bc, $0800
     call Clear
     xor a
     ldh [rVBK], a
@@ -121,7 +125,7 @@ Start:
     jr nz, .col
 .map
     ld hl, $9800
-    ld bc, $0400
+    ld bc, $0800
     ld a, ' '
     call Fill
     ld a, $E4
@@ -140,13 +144,24 @@ Start:
     or c
     jr nz, .cp
     ld hl, wAcc
-    ld bc, 2 * NBANKS * 4 * 2
+    ld bc, 2 * NBANKS * 4 * 2 + 4 + 1
     call Clear
+    ld a, LOW(wLog)
+    ld [wLogPtr], a
+    ld a, HIGH(wLog)
+    ld [wLogPtr + 1], a
     ld a, $0A
     ld [$0000], a       ; save RAM on
     xor a
     ld [$3000], a
     ; the fixed text
+    ld a, $9C
+    ldh [hMap], a
+    ld hl, TxtLog
+    xor a
+    call PutText
+    ld a, $98
+    ldh [hMap], a
     ld hl, TxtTitle
     xor a
     call PutText
@@ -183,9 +198,11 @@ Pass:
     xor a
     ldh [hR], a
     call Combo
+    call Poll
     ld a, 2
     ldh [hR], a
     call Combo
+    call Poll
     ld a, ' '
     call PutRow
     ldh a, [hIdx]
@@ -215,10 +232,13 @@ Pass:
 
 ; One ROM bank against one half of the save RAM (hR, and hR ^ 2 the other).
 Combo:
-    ; read: pattern A written from RAM code, read back from the ROM bank
+    ; read: pattern A written from RAM code, read back from RAM code as a
+    ; reference, then from the ROM bank
     ldh a, [hR]
     ld [$4000], a
     call RamFillA
+    ld a, 'A'
+    call RamCheck
     ld a, 'R'
     ldh [hKind], a
     call ClrErr
@@ -235,6 +255,8 @@ Combo:
     xor 2
     ld [$4000], a
     call RamFillA
+    ld a, 'B'
+    call RamCheck
     ldh a, [hR]
     ld [$4000], a
     ldh a, [hBank]
@@ -259,6 +281,24 @@ Combo:
     call RamVerifyA
     ld a, C_CO
     jp AddErr
+
+; Verify pattern A from RAM code, as kind a, into the RAM only counter.
+RamCheck:
+    ldh [hKind], a
+    call ClrErr
+    call RamVerifyA
+    ld hl, wRam
+    ldh a, [hSpeed]
+    add a
+    ld e, a
+    ld d, 0
+    add hl, de
+    jr AddErrAt
+
+; The save RAM read from ROM code, for Mismatch.
+RomRead:
+    ld a, [hl]
+    ret
 
 ClrErr:
     xor a
@@ -291,6 +331,7 @@ AccPtr:
 ; Add hErr to column a, up to $FFF.
 AddErr:
     call AccPtr
+AddErrAt:
     ldh a, [hErr]
     ld e, a
     ldh a, [hErr + 1]
@@ -299,17 +340,6 @@ AddErr:
     ret z
     ld a, 1
     ldh [hFail], a
-    ldh a, [hFirst]
-    dec a
-    jr nz, AddDE
-    ld a, 2
-    ldh [hFirst], a
-    ldh a, [hKind]
-    ldh [hFKind], a
-    ldh a, [hSpeed]
-    ldh [hFSpeed], a
-    ldh a, [hBank]
-    ldh [hFBank], a
 AddDE:
     ld a, [hl]
     add e
@@ -395,7 +425,9 @@ PutLine:
     add hl, hl
     add hl, hl
     add hl, hl
-    ld de, $9800
+    ldh a, [hMap]
+    ld d, a
+    ld e, 0
     add hl, de
     ld de, wLine
 .w  ldh a, [rLY]
@@ -489,49 +521,138 @@ PutFoot:
     ldh a, [hPass]
     call Hex2
     ld a, 16
-    call PutLine
-    ldh a, [hFirst]
-    cp 2
-    ret nz
-    ; "W 2X 1F A1C3 5A/A5": kind, speed, bank, address, read/expected
-    ld hl, wLine
-    ld bc, 20
-    ld a, ' '
-    call Fill
+    jp PutLine
+
+; "RAM  1X 000  2X 000": errors of the checks that run no ROM code
+PutRam:
+    ld hl, TxtRam
     ld de, wLine
-    ldh a, [hFKind]
+    ld b, 20
+.c  ld a, [hli]
     ld [de], a
     inc de
+    dec b
+    jr nz, .c
+    ld hl, wRam
+    ld de, wLine + 8
+    call .num
+    ld de, wLine + 16
+    call .num
+    ld a, ROW_RAM
+    jp PutLine
+.num
+    ld a, [hli]
+    ld c, a
+    ld a, [hli]
+    call Hex1
+    ld a, c
+    jp Hex2
+
+; Between tests: the RAM row, new records of the log, and the log's screen
+; while a button is held.
+Poll:
+    call PutRam
+.more
+    ldh a, [hDrawn]
+    ld b, a
+    ld a, [wLogN]
+    cp b
+    jr z, .keys
+    call PutRec
+    ldh a, [hDrawn]
+    inc a
+    ldh [hDrawn], a
+    jr .more
+.keys
+    xor a
+    ldh [rP1], a
+    ldh a, [rP1]
+    ldh a, [rP1]
+    ldh a, [rP1]
+    ldh a, [rP1]
+    cpl
+    and $0F
+    ld a, $91
+    jr z, .set
+    ld a, $99
+.set
+    ldh [rLCDC], a
+    ld a, $30
+    ldh [rP1], a
+    ret
+
+; Record hDrawn of the log as "C1 11 B048 29 FFFFFF": kind, speed, bank,
+; address, expected, then the byte as read in the loop, again from RAM code
+; and again from ROM code. To its row of the log's screen, and the first
+; one to the bottom of the main screen too.
+PutRec:
+    ld hl, wLog
+    ldh a, [hDrawn]
+    or a
+    jr z, .at
+    ld b, a
+    ld de, LOGREC
+.mul
+    add hl, de
+    dec b
+    jr nz, .mul
+.at ld de, wLine
+    ld a, [hli]
+    ld [de], a
     inc de
-    ldh a, [hFSpeed]
+    ld a, [hli]
     add '1'
     ld [de], a
     inc de
-    ld a, 'X'
+    ld b, 3
+    call .sp
+    ld a, [hli]
+    call Hex2
+    ld a, [hli]
+    call Hex2
+    ld b, 1
+    call .sp
+    ld a, ' '
     ld [de], a
     inc de
-    inc de
-    ldh a, [hFBank]
+    ld b, 3
+.rd ld a, [hli]
     call Hex2
-    inc de
-    ldh a, [hFAddr]
-    call Hex2
-    ldh a, [hFAddr + 1]
-    call Hex2
-    inc de
-    ldh a, [hFGot]
-    call Hex2
-    ld a, '/'
-    ld [de], a
-    inc de
-    ldh a, [hFExp]
-    call Hex2
+    dec b
+    jr nz, .rd
+    ld a, $9C
+    ldh [hMap], a
+    ldh a, [hDrawn]
+    inc a
+    call PutLine
+    ld a, $98
+    ldh [hMap], a
+    ldh a, [hDrawn]
+    or a
+    ret nz
     ld a, 17
     jp PutLine
+; a space and a byte, b times: bank; then (b = 1) expected
+.sp ld a, ' '
+    ld [de], a
+    inc de
+    ld a, [hli]
+    call Hex2
+    dec b
+    ret z
+    dec b
+    ret z
+    ; b was 3: the bank is done, the address follows after a space
+    ld a, ' '
+    ld [de], a
+    inc de
+    ret
 
-TxtTitle: db "PAGE SWITCH TEST 1.0"
+TxtTitle: db "PAGE SWITCH TEST 1.1"
 TxtHead1: db "1X  RD  WR  FE  CO  "
 TxtHead2: db "2X  RD  WR  FE  CO  "
+TxtRam:   db "RAM  1X 000  2X 000 "
+TxtLog:   db "KS BK ADDR EX READS "
 TxtNoGbc: db "   NEEDS A GBC      "
 TxtOk:    db "PASS 0000  ALL OK   "
 TxtFail:  db "PASS 0000  FAILED   "
@@ -574,7 +695,7 @@ Verify\1:
     rlca
     xor l
     \4
-    cp [hl]
+    xor [hl]
     \2
     call nz, Mismatch
     inc hl
@@ -660,31 +781,71 @@ Settle:
     FILL Aw, nop, nop, nop
     VERIFY Aw, nop, nop, nop
     VERIFY Bw, nop, cpl, cpl
-; a = expected, hl = the address. The byte is read again for the record.
+; a = expected xor read, hl = the address. Up to LOGMAX mismatches are
+; kept, each with the byte read twice more: here, and from ROM code.
 Mismatch:
     push hl
     push bc
-    ld b, a
-    ldh a, [hFirst]
-    or a
-    jr nz, .cnt
-    ld a, b
-    ldh [hFExp], a
-    ld a, [hl]
-    ldh [hFGot], a
+    push de
+    ld d, a
+    ld a, [wLogN]
+    cp LOGMAX
+    jr nc, .cnt
+    inc a
+    ld [wLogN], a
     ld a, h
-    ldh [hFAddr], a
+    rlca
+    xor l
+    ld e, a
+    ldh a, [hKind]
+    cp 'W'
+    jr nz, .pa
+    ld a, e
+    cpl
+    ld e, a
+.pa ld a, [wLogPtr]
+    ld c, a
+    ld a, [wLogPtr + 1]
+    ld b, a
+    ldh a, [hKind]
+    ld [bc], a
+    inc bc
+    ldh a, [hSpeed]
+    ld [bc], a
+    inc bc
+    ldh a, [hBank]
+    ld [bc], a
+    inc bc
+    ld a, h
+    ld [bc], a
+    inc bc
     ld a, l
-    ldh [hFAddr + 1], a
-    ld a, 1
-    ldh [hFirst], a
+    ld [bc], a
+    inc bc
+    ld a, e
+    ld [bc], a
+    inc bc
+    xor d
+    ld [bc], a
+    inc bc
+    ld a, [hl]
+    ld [bc], a
+    inc bc
+    call RomRead
+    ld [bc], a
+    inc bc
+    ld a, c
+    ld [wLogPtr], a
+    ld a, b
+    ld [wLogPtr + 1], a
 .cnt
     ld hl, hErr
     inc [hl]
     jr nz, .x
     inc hl
     inc [hl]
-.x  pop bc
+.x  pop de
+    pop bc
     pop hl
     ret
 ENDL

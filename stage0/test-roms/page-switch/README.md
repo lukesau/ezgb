@@ -34,12 +34,27 @@ RAM, in single speed and, on a Game Boy Color, in double speed.
 | `CO` | bytes of the other half of the save RAM that a write from the ROM bank's code changed |
 
 A count stops at `FFF`. The row being run has a `*`, so a freeze shows
-where it was. The test repeats, and the line at the bottom has the number
-of passes and `ALL OK` or `FAILED`. Under it is the first wrong byte:
-which column (`R`, `W` or `C`), the speed, the bank, the address, and what
-was read against what was expected. A read that fails in `RD` is read
-again from work RAM for that line, so a byte that shows as right there was
-stored right and read wrong.
+where it was. The test repeats, and the line near the bottom has the number
+of passes and `ALL OK` or `FAILED`.
+
+The `RAM` row between the two tables counts errors with no ROM code
+involved: each half of the save RAM is read back from work RAM right after
+it is written from work RAM, before the ROM bank's code runs. An error
+there has nothing to do with the page.
+
+The first 16 wrong bytes are kept. Holding any button shows them, and the
+first is also on the last line of the main screen:
+
+```
+KS BK ADDR EX READS
+C1 11 B048 29 FFFFFF
+```
+
+`K` is the check (`R`, `W`, `C`, or `A` and `B` for the two `RAM` checks),
+`S` the speed, then the bank, the address and the byte expected. The three
+reads are the byte as the check read it, read again from work RAM, and
+read again from ROM code. Three equal wrong bytes were stored wrong. A
+wrong byte that reads right afterward was a read error.
 
 Bank `01` with the first half of the save RAM and bank `03` with the
 second share a page with it, so nothing changes there. `FE` is counted in
@@ -48,10 +63,22 @@ other test bank lands in one of those two, on an instruction that counts.
 
 ## Checked
 
-In SameBoy, on its Game Boy and Game Boy Color models: it passes started
-as a cartridge, and started from the 1.06 mod 1.3 kernel and from 1.06e.
-`pagetest-fault.gb` fails as built, one column in each of four banks. It
-has not been run on a cart, and whether it fails where the game does is
-what it is for finding out.
+In SameBoy, on its Game Boy and Game Boy Color models: it passes, and
+`pagetest-fault.gb` fails as built, one column in each of four banks, with
+the wrong bytes in the list. Version 1.0 also passed started from the 1.06
+mod 1.3 kernel and from 1.06e.
+
+## Results
+
+2026-12-18, version 1.0, from the reporter of issue 22, one Jr on FW6 mod
+1.2 and one card: the `CPU CGB B` console passed 57 times. The `CPU CGB`
+console failed, and passed with another flash cart. In 58 passes `RD` and
+`FE` stayed at zero in every row, `WR` had 0 to 4 and `CO` 0 to 5 per row,
+no more in double speed than in single speed, and the first wrong byte was
+`FF` for `29` at `B048`, a value neither pattern has there. That is not what
+the page theory predicts: it expects `RD` and `FE` errors, and more of them
+in double speed. About one byte in a million is wrong on that console
+whatever the page does. Version 1.1 adds the `RAM` row and the list of
+wrong bytes to find out whether those are bad writes or bad reads.
 
 The font is GBDK's 8px font (`stage1/font/font8.txt`).
