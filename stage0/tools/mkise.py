@@ -49,6 +49,7 @@ ap.add_argument("--place", action="store_true", help="place the flip-flops and L
 ap.add_argument("--derive-place", type=pathlib.Path, metavar="DESIGN.v",
                 help="write stage0/ise/<fw>.place from the stock export and the block files, and place by it")
 ap.add_argument("--blocks", type=pathlib.Path, help="the block files, for --derive-place (default the firmware's)")
+ap.add_argument("--we-pulse", type=int, help="a test: end the Game Boy's save RAM write this many clk_fx cycles in (psram_ctrl.v WE_PULSE)")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
 args = ap.parse_args()
 if args.page_hold and args.fw != "fw6":
@@ -268,6 +269,9 @@ for n in block_names:
 if args.page_hold:
     f = args.out / "psram_ctrl.v"
     f.write_text("`define PAGE_HOLD\n" + f.read_text())
+if args.we_pulse:
+    f = args.out / "psram_ctrl.v"
+    f.write_text(f"`define WE_PULSE {args.we_pulse}\n" + f.read_text())
 shutil.copy(repo / "stage0" / "ise" / "s3prims_ise.v", args.out / "s3prims_ise.v")
 (args.out / "top.prj").write_text("".join(f"verilog work {n}\n" for n in srcs + ["s3prims_ise.v", "top.v"]))
 (args.out / "top.name").write_text(top_name + "\n")      # the top module, for build-ise.sh

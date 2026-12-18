@@ -75,6 +75,8 @@ fi
 # 1. stage1 and the PicoBlaze's programs as blobs
 w=$repo/fpga/ise/$fw-$stage1
 [ "$patches" = 0 ] && w=$w-nopatch
+# WE_PULSE=<n>: the save RAM write test (mkise.py --we-pulse), not proven
+if [ -n "${WE_PULSE:-}" ]; then w=$w-we$WE_PULSE; hold="$hold --we-pulse $WE_PULSE"; prove=0; fi
 rm -rf "$w"; mkdir -p "$w/blobs"
 case $stage1 in
 ours)  "$repo/stage1/build.sh" 2>/dev/null | grep -v "Overwrote"; s1=$repo/fpga/stage1/stage1.gb ;;
@@ -102,7 +104,7 @@ if [ "$patches" != 0 ]; then
 fi
 
 # 2-3. the ISE build
-python3 "$repo/stage0/tools/mkise.py" "$w/proj" --fw $fw --bram "$w/blobs" --bram "$w/pb" --place ${hold:-}
+python3 "$repo/stage0/tools/mkise.py" "$w/proj" --fw $fw --bram "$w/blobs" --bram "$w/pb" --place $hold
 "$repo/stage0/tools/build-ise.sh" "$w/proj" > "$w/build.txt" 2>&1 || { cat "$w/build.txt" >&2; exit 1; }
 grep "Timing errors" "$w/build.txt"
 grep -q "Timing errors: 0 " "$w/build.txt" || { echo "timing not met: $w/proj/top.twr" >&2; exit 1; }
@@ -130,7 +132,7 @@ if [ ! -f "$exp/design.v" ]; then
     "$repo/stage0/tools/export-netlist.sh" "$exp/slotB.bin" "$exp" > /dev/null
 fi
 "$repo/stage0/tools/export-netlist.sh" "$w/proj/top.raw" "$w/export" > "$w/export.txt"
-python3 "$repo/stage0/tools/prove-ise.py" "$exp" "$w/export" "$w/proj" --swap64 $blocks ${hold:-} > "$w/prove.txt" 2>&1 \
+python3 "$repo/stage0/tools/prove-ise.py" "$exp" "$w/export" "$w/proj" --swap64 $blocks $hold > "$w/prove.txt" 2>&1 \
     || { grep -v "^Warning" "$w/prove.txt" >&2; exit 1; }
 grep -v "^Warning" "$w/prove.txt"
 fi

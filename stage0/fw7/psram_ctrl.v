@@ -255,7 +255,19 @@ module psram_ctrl (
     assign mem_ce9_n = hi_n_win1 & !ld | chk_sel & !ld | !ld & flash_op;
     assign mem_ce4_n = n_save_u4 | ld | flash_op | !n_rom;
     wire we_gb = a15 & !wr_n & !flash_op & !n_save_u4;
-    assign mem_we_n = !n_rom & !ld | ld & byte_we_n | !ld & !we_gb;
+`ifdef WE_PULSE
+    // A test for issue 22 (stage0/test-roms/page-switch/README.md): the
+    // Game Boy's write to U4 ends WE_PULSE to WE_PULSE + 1 cycles of clk_fx
+    // after it starts, while the console still drives the data, where the
+    // stock strobe ends a pin to pin delay after the console's /WR does.
+    reg [`WE_PULSE:0] we_sr;
+    initial we_sr = 0;
+    always @(posedge clk_fx) we_sr <= {we_sr[`WE_PULSE-1:0], we_gb};
+    wire we_gb_p = we_gb & !we_sr[`WE_PULSE];
+`else
+    wire we_gb_p = we_gb;
+`endif
+    assign mem_we_n = !n_rom & !ld | ld & byte_we_n | !ld & !we_gb_p;
     wire lb_n_gb = n_rom ? n_save_u4 : a0;
     assign mem_lb_n = flash_op & cnt[2] | lb_n_gb & !ld | cnt[2] & ld | flash_op & !ld;
     wire ub_n_gb = flash_op | hi_n_win1 | chk_sel | !a0;
