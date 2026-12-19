@@ -278,6 +278,18 @@ module psram_ctrl (
     assign we_latch = we_gb;
     assign we_ext = we_gb | (|we_hs);
     wire we_gb_p = we_ext;
+`elsif WE_SETUP
+    // A third test for issue 22: the write to U4 starts only once the
+    // address has been a U4 access for WE_SETUP - 1 to WE_SETUP cycles of
+    // clk_fx. A0 reaches the chip through a mux that the address decode
+    // switches (mem_a0), later than the other address lines, and the wrong
+    // bytes are at even addresses: for a console whose /WR is already low
+    // when the address arrives, so that the strobe starts while A0 moves.
+    wire u4_sel = a15 & !flash_op & !n_save_u4;
+    reg [`WE_SETUP-1:0] we_su;
+    initial we_su = 0;
+    always @(posedge clk_fx) we_su <= u4_sel ? {we_su[`WE_SETUP-2:0], 1'b1} : 0;
+    wire we_gb_p = we_gb & we_su[`WE_SETUP-1];
 `else
     wire we_gb_p = we_gb;
 `endif

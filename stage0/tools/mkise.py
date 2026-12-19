@@ -51,6 +51,7 @@ ap.add_argument("--derive-place", type=pathlib.Path, metavar="DESIGN.v",
 ap.add_argument("--blocks", type=pathlib.Path, help="the block files, for --derive-place (default the firmware's)")
 ap.add_argument("--we-pulse", type=int, help="a test: end the Game Boy's save RAM write this many clk_fx cycles in (psram_ctrl.v WE_PULSE)")
 ap.add_argument("--we-hold", type=int, help="FW7, a test: stretch the Game Boy's save RAM write by up to this many clk_fx cycles, data latched (psram_ctrl.v WE_HOLD)")
+ap.add_argument("--we-setup", type=int, help="FW7, a test: start the Game Boy's save RAM write this many clk_fx cycles after the address (psram_ctrl.v WE_SETUP)")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
 args = ap.parse_args()
 if args.page_hold and args.fw != "fw6":
@@ -280,6 +281,9 @@ if args.we_hold:
     for n in ("psram_ctrl.v", "sd_mem_path.v"):
         f = args.out / n
         f.write_text(f"`define WE_HOLD {args.we_hold}\n" + f.read_text())
+if args.we_setup:
+    f = args.out / "psram_ctrl.v"
+    f.write_text(f"`define WE_SETUP {args.we_setup}\n" + f.read_text())
 if args.we_pulse:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_PULSE {args.we_pulse}\n" + f.read_text())
