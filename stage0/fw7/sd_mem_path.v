@@ -47,6 +47,9 @@ module sd_mem_path (
     input load_busy_2x,             // port EF (the PicoBlaze-clock register; FW5 has no 2x copy)
     // the Game Boy bus and the window registers
     input d0, d1, d2, d3, d4, d5, d6, d7,
+`ifdef WE_HOLD
+    input we_latch, we_ext,         // psram_ctrl's write test
+`endif
     input a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15,
     input wr_n,
     input kernel_mode,
@@ -165,6 +168,22 @@ module sd_mem_path (
     assign mem_a13_b = mem_a[13];
     assign mem_a13_sd = load_busy_2x & sd_a[14];
     assign mem_a13_sd_n = load_busy_2x & !sd_a[14];
+`ifdef WE_HOLD
+    // the console's byte, held from the end of its /WR to the end of the
+    // stretched write
+    reg [7:0] d_l;
+    always @* if (we_latch) d_l = {d7, d6, d5, d4, d3, d2, d1, d0};
+    wire [7:0] d_w = we_ext ? d_l : {d7, d6, d5, d4, d3, d2, d1, d0};
+    wire d_ones = mem_d_ones & !we_ext;
+    assign mem_d7_o = d_ones | (load_busy_2x ? sd_byte[0] : d_w[0]);
+    assign mem_d6_o = d_ones | (load_busy_2x ? sd_byte[1] : d_w[1]);
+    assign mem_d5_o = d_ones | (load_busy_2x ? sd_byte[2] : d_w[2]);
+    assign mem_d1_o = d_ones | (load_busy_2x ? sd_byte[3] : d_w[3]);
+    assign mem_d2_o = d_ones | (load_busy_2x ? sd_byte[4] : d_w[4]);
+    assign mem_d3_o = d_ones | (load_busy_2x ? sd_byte[5] : d_w[5]);
+    assign mem_d0_o = d_ones | (load_busy_2x ? sd_byte[6] : d_w[6]);
+    assign mem_d4_o = d_ones | (load_busy_2x ? sd_byte[7] : d_w[7]);
+`else
     assign mem_d7_o = mem_d_ones | (load_busy_2x ? sd_byte[0] : d0);
     assign mem_d6_o = mem_d_ones | (load_busy_2x ? sd_byte[1] : d1);
     assign mem_d5_o = mem_d_ones | (load_busy_2x ? sd_byte[2] : d2);
@@ -173,4 +192,5 @@ module sd_mem_path (
     assign mem_d3_o = mem_d_ones | (load_busy_2x ? sd_byte[5] : d5);
     assign mem_d0_o = mem_d_ones | (load_busy_2x ? sd_byte[6] : d6);
     assign mem_d4_o = mem_d_ones | (load_busy_2x ? sd_byte[7] : d7);
+`endif
 endmodule

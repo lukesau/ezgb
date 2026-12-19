@@ -50,6 +50,7 @@ ap.add_argument("--derive-place", type=pathlib.Path, metavar="DESIGN.v",
                 help="write stage0/ise/<fw>.place from the stock export and the block files, and place by it")
 ap.add_argument("--blocks", type=pathlib.Path, help="the block files, for --derive-place (default the firmware's)")
 ap.add_argument("--we-pulse", type=int, help="a test: end the Game Boy's save RAM write this many clk_fx cycles in (psram_ctrl.v WE_PULSE)")
+ap.add_argument("--we-hold", type=int, help="FW7, a test: stretch the Game Boy's save RAM write by up to this many clk_fx cycles, data latched (psram_ctrl.v WE_HOLD)")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
 args = ap.parse_args()
 if args.page_hold and args.fw != "fw6":
@@ -122,6 +123,12 @@ if args.page_hold:
         kept[i] = kept[i].replace(f"u_{mod} (", f"u_{mod} (.{port}(page_hold_done), ", 1)
     i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
     kept.insert(i, "wire page_hold_done;")
+if args.we_hold:
+    for mod in ("sd_mem_path", "psram_ctrl"):
+        i, = [i for i, l in enumerate(kept) if l.startswith(f"{mod} u_{mod} (")]
+        kept[i] = kept[i].replace(f"u_{mod} (", f"u_{mod} (.we_latch(we_hold_latch), .we_ext(we_hold_ext), ", 1)
+    i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
+    kept.insert(i, "wire we_hold_latch, we_hold_ext;")
 (args.out / "top.v").write_text("\n".join(kept))
 
 # block RAM sites: two columns, X3 and X19, eight RAMs each, one per 4 rows
@@ -269,6 +276,10 @@ for n in block_names:
 if args.page_hold:
     f = args.out / "psram_ctrl.v"
     f.write_text("`define PAGE_HOLD\n" + f.read_text())
+if args.we_hold:
+    for n in ("psram_ctrl.v", "sd_mem_path.v"):
+        f = args.out / n
+        f.write_text(f"`define WE_HOLD {args.we_hold}\n" + f.read_text())
 if args.we_pulse:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_PULSE {args.we_pulse}\n" + f.read_text())

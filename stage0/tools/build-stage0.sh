@@ -75,7 +75,8 @@ fi
 # 1. stage1 and the PicoBlaze's programs as blobs
 w=$repo/fpga/ise/$fw-$stage1
 [ "$patches" = 0 ] && w=$w-nopatch
-# WE_PULSE=<n>: the save RAM write test (mkise.py --we-pulse), not proven
+# WE_PULSE=<n> and WE_HOLD=<n>: the save RAM write tests (mkise.py --we-pulse, --we-hold), not proven
+if [ -n "${WE_HOLD:-}" ]; then w=$w-hold$WE_HOLD; hold="$hold --we-hold $WE_HOLD"; prove=0; fi
 if [ -n "${WE_PULSE:-}" ]; then w=$w-we$WE_PULSE; hold="$hold --we-pulse $WE_PULSE"; prove=0; fi
 rm -rf "$w"; mkdir -p "$w/blobs"
 case $stage1 in

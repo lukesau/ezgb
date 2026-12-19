@@ -56,6 +56,9 @@ module psram_ctrl (
     input rtc_sel0,                 // bit 0 of the MBC3 clock register number (gb_regs' rtc_sel)
     input [7:0] bank_4000,          // the $4000 register (kernel mode)
     input byte_we_n,                // the SD byte sequencer (sd_mem_path)
+`ifdef WE_HOLD
+    output we_latch, we_ext,        // the write test: the data latches' gate, and the stretched write
+`endif
     input [3:2] cnt,
     input flash_op,                 // $7FD2 bit 0
     input mbc1_mode,                // the MBC1 mode bit, $6000-$7FFF (gb_regs)
@@ -264,6 +267,17 @@ module psram_ctrl (
     initial we_sr = 0;
     always @(posedge clk_fx) we_sr <= {we_sr[`WE_PULSE-1:0], we_gb};
     wire we_gb_p = we_gb & !we_sr[`WE_PULSE];
+`elsif WE_HOLD
+    // A second test for issue 22: the write to U4 lasts WE_HOLD - 1 to
+    // WE_HOLD cycles of clk_fx longer than the console's /WR, with the
+    // data held in latches that close when /WR ends (sd_mem_path). For a
+    // console whose data is valid only just before /WR rises.
+    reg [`WE_HOLD-1:0] we_hs;
+    initial we_hs = 0;
+    always @(posedge clk_fx) we_hs <= {we_hs[`WE_HOLD-2:0], we_gb};
+    assign we_latch = we_gb;
+    assign we_ext = we_gb | (|we_hs);
+    wire we_gb_p = we_ext;
 `else
     wire we_gb_p = we_gb;
 `endif
