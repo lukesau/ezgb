@@ -81,4 +81,17 @@ in double speed. About one byte in a million is wrong on that console
 whatever the page does. Version 1.1 adds the `RAM` row and the list of
 wrong bytes to find out whether those are bad writes or bad reads.
 
+> **Correction, 2026-12-19.** The page theory at the top of this file is
+> wrong for this console, and so were the next two. Version 1.1 on FW6 mod
+> 1.2 (10 passes): `RAM` 3 and 2, every wrong byte stored wrong (three
+> equal reads), in checks `B`, `C` and `W` only. A test firmware that ends
+> the save RAM write strobe early (`WE_PULSE=6`, 29 passes, `RAM` 23 and
+> 15) and one that holds the data past the end of the write (`WE_HOLD=2`,
+> 45 passes, `RAM` 15 and 20) changed nothing, so it is neither data that
+> is gone at the end of the write nor data that arrives late. What the
+> lists do show: a write of the value a byte already has (check `A`) never
+> fails, a wrong byte is the new value with some of the old value's 1 bits
+> left, and 32 of 33 wrong bytes are at even addresses. The
+> [save RAM write test](../save-write/README.md) follows those up.
+
 The font is GBDK's 8px font (`stage1/font/font8.txt`).
