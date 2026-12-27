@@ -63,6 +63,39 @@ address (the lowest bit flipped) at that moment.
 - `B>A DOWN` moves the errors to odd addresses: it is the second write of
   a pair that matters, not the address.
 
+## Results
+
+2026-12-27, version 1.0, from the reporter of issue 22 on the `CPU CGB`
+console, 22 passes each.
+
+| Test | `WE_HOLD=2` firmware, even / odd | `WE_SETUP=3` firmware, even / odd |
+|---|---|---|
+| `B>A UP` | 4 / 0 | 41 / 4A8 |
+| `B>A DOWN` | 2 / 0 | D0 / C93 |
+| `B>A EVEN` | 0 / 0 | 2D / 18 |
+| `B>A ODD` | 0 / 1 | 3B3 / 4FC |
+| `00>A UP` | 2 / 0 | A90 / 802 |
+| `FF>A UP` | A / 0 | 9 / 298 |
+| `FF>00 UP` | 0 / 0 | A7F / 94C |
+| `00>FF UP` | 0 / 0 | 0 / 0 |
+| `A>A UP` | 0 / 0 | 0 / 27 |
+
+On the firmware he had, the wrong bytes are at even addresses whichever
+way the loop runs, a wrong byte has each bit from either the old or the new
+value (`AD` over `00` read `2D`, `07` over `FF` read `F7`), and the tests
+that write one value everywhere never fail. `B>A EVEN` and `B>A ODD` have
+too few errors to tell apart.
+
+The `WE_SETUP=3` firmware, which starts the write 24 to 37 ns after the
+address arrives and passes on two other consoles, is about a thousand
+times worse on his. The page switch test on it: `RAM` 696 and 763 in 7
+passes. So the theory behind that build is wrong, and the result says
+something else: on this console the time in which the save RAM chip can
+be written is short enough that 30 ns less of it breaks most writes. The
+`WE_PULSE=6` build, which ends the write 73 to 85 ns after its start,
+changed nothing, so that time is shorter than that. Writing `FF` over `00`
+still never fails, writing `00` over `FF` fails most.
+
 ## Checked
 
 In SameBoy, on its Game Boy and Game Boy Color models: it passes, and
