@@ -20,11 +20,13 @@
 //   5 aw  the address's first change while /WR was low to /WR rising,
 //         only for writes that have one
 //
-// A write to $E5Ax, which no cart register answers (it lands in the
-// console's echo RAM), controls it: $E5A0 off, $E5A1 readout, $E5A8 + m
-// clear and measure m. During readout a read of $A000-$BFFF returns, by
-// its low two address bits: $A5, the smallest, the largest, and the number
-// of times taken (up to $FF), in place of the save RAM (gb_data_out).
+// A write of $5A to $BFAx controls it: $BFA0 off, $BFA1 readout, $BFA8 + m
+// clear and measure m. These are save RAM writes like any other, so they
+// reach the cart on every console (a write to the echo RAM, used at first,
+// did not on a Game Boy Advance), and the byte lands in the save RAM too.
+// During readout a read of $A000-$BFFF returns, by its low two address
+// bits: $A5, the smallest, the largest, and the number of times taken (up
+// to $FF), in place of the save RAM (gb_data_out).
 
 module wr_meas (
     input clk,
@@ -97,7 +99,7 @@ module wr_meas (
 
         // the control writes
         if (fell) hit <= 0;
-        else if (w & a2[15:4] == 12'he5a) begin hit <= 1; hit_n <= a2[3:0]; end
+        else if (w & a2[15:4] == 12'hbfa & d2 == 8'h5a) begin hit <= 1; hit_n <= a2[3:0]; end
         if (rose & hit) begin
             en <= hit_n == 4'd1;
             armed <= hit_n[3];

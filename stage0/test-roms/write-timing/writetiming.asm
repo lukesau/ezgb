@@ -17,11 +17,11 @@ DEF rBCPD  EQU $FF69
 DEF rIF    EQU $FF0F
 DEF rIE    EQU $FFFF
 
-; the firmware's control writes, in the console's echo RAM ($C5A0-$C5AF,
-; which nothing here uses)
-DEF MEAS_OFF  EQU $E5A0
-DEF MEAS_READ EQU $E5A1
-DEF MEAS_ARM  EQU $E5A8     ; plus the time to measure, 0-5
+; the firmware's control writes: $5A to these save RAM addresses
+DEF MEAS_OFF  EQU $BFA0
+DEF MEAS_READ EQU $BFA1
+DEF MEAS_ARM  EQU $BFA8     ; plus the time to measure, 0-5
+DEF MEAS_KEY  EQU $5A
 
 DEF NROW EQU 13
 DEF NMODE EQU 6
@@ -196,7 +196,7 @@ Pass:
     ld a, l
     add LOW(MEAS_ARM)
     ld l, a
-    ld [hl], a
+    ld [hl], MEAS_KEY
     ldh a, [hCol]
     cp 2
     jr nc, .rom
@@ -205,7 +205,6 @@ Pass:
 .rom
     call RomRun
 .ran
-    ld [MEAS_READ], a
 IF DEF(FAKE)
     ld hl, Fake
 ELSE
@@ -218,6 +217,7 @@ ENDC
     inc de
     dec b
     jr nz, .rd
+    ld a, MEAS_KEY
     ld [MEAS_OFF], a
     ld a, [wReg]
     cp $A5
@@ -509,6 +509,8 @@ MACRO RUN
     ld a, h
     cp $C0
     jr nz, .a\1
+    ld a, MEAS_KEY          ; readout, from the same place as the writes
+    ld [MEAS_READ], a
     ret
 ENDM
 
