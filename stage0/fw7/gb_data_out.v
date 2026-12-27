@@ -59,6 +59,10 @@ module gb_data_out (
     output d0_o, d1_o, d2_o, d3_o, d4_o, d5_o, d6_o, d7_o,
     output d_t,                     // the bus's tristate
     output reg_dec                  // the register window
+`ifdef WR_MEAS
+    , input meas_en,                // the write timing readout (wr_meas.v)
+    input [7:0] meas_q
+`endif
 );
     assign d_t = !wr_n | a14 & !a13 & a15;
 
@@ -124,7 +128,11 @@ module gb_data_out (
                         :                  8'h00;
 
     // ---- the mux
-    wire [7:0] d_o = load_busy_2x ? 8'h01
+    wire [7:0] d_o =
+`ifdef WR_MEAS
+                     meas_en & a000 ? meas_q :
+`endif
+                     load_busy_2x ? 8'h01
                    : buf_en       ? status
                    : kernel_b3_lo ? boot_byte
                    : win4         ? 8'h07

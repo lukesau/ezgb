@@ -111,6 +111,9 @@ module psram_ctrl (
     output game_mbc1m,
     output n_4000,
     output n_mbc1, is_mbc5
+`ifdef WR_MEAS
+    , output meas_sel               // the address is a U4 access (wr_meas.v)
+`endif
 );
     // ---- what the access is
     assign adr_014d_lo3 = !a7 & a3 & !a5;
@@ -292,6 +295,9 @@ module psram_ctrl (
     wire we_gb_p = we_gb & we_su[`WE_SETUP-1];
 `else
     wire we_gb_p = we_gb;
+`endif
+`ifdef WR_MEAS
+    assign meas_sel = a15 & !flash_op & !n_save_u4;
 `endif
     assign mem_we_n = !n_rom & !ld | ld & byte_we_n | !ld & !we_gb_p;
     wire lb_n_gb = n_rom ? n_save_u4 : a0;

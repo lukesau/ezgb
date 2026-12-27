@@ -78,6 +78,7 @@ w=$repo/fpga/ise/$fw-$stage1
 # WE_PULSE=<n>, WE_HOLD=<n> and WE_SETUP=<n>: the save RAM write tests (mkise.py --we-pulse, --we-hold, --we-setup), not proven
 if [ -n "${WE_HOLD:-}" ]; then w=$w-hold$WE_HOLD; hold="$hold --we-hold $WE_HOLD"; prove=0; fi
 if [ -n "${WE_SETUP:-}" ]; then w=$w-setup$WE_SETUP; hold="$hold --we-setup $WE_SETUP"; prove=0; fi
+if [ -n "${WR_MEAS:-}" ]; then w=$w-meas; hold="$hold --wr-meas"; prove=0; fi   # the write timing measurement (stage0/fw7/wr_meas.v)
 if [ -n "${WE_PULSE:-}" ]; then w=$w-we$WE_PULSE; hold="$hold --we-pulse $WE_PULSE"; prove=0; fi
 rm -rf "$w"; mkdir -p "$w/blobs"
 case $stage1 in

@@ -52,6 +52,7 @@ ap.add_argument("--blocks", type=pathlib.Path, help="the block files, for --deri
 ap.add_argument("--we-pulse", type=int, help="a test: end the Game Boy's save RAM write this many clk_fx cycles in (psram_ctrl.v WE_PULSE)")
 ap.add_argument("--we-hold", type=int, help="FW7, a test: stretch the Game Boy's save RAM write by up to this many clk_fx cycles, data latched (psram_ctrl.v WE_HOLD)")
 ap.add_argument("--we-setup", type=int, help="FW7, a test: start the Game Boy's save RAM write this many clk_fx cycles after the address (psram_ctrl.v WE_SETUP)")
+ap.add_argument("--wr-meas", action="store_true", help="FW7, a measurement: time the Game Boy's save RAM writes (stage0/fw7/wr_meas.v)")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
 args = ap.parse_args()
 if args.page_hold and args.fw != "fw6":
@@ -130,6 +131,22 @@ if args.we_hold:
         kept[i] = kept[i].replace(f"u_{mod} (", f"u_{mod} (.we_latch(we_hold_latch), .we_ext(we_hold_ext), ", 1)
     i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
     kept.insert(i, "wire we_hold_latch, we_hold_ext;")
+if args.wr_meas:
+    def inst(mod):
+        i, = [i for i, l in enumerate(kept) if l.startswith(f"{mod} u_{mod} (")]
+        return i
+    def net(line, port):
+        return re.search(rf"\.{port}\(([^()]*)\)", line)[1]
+    pc, mp = kept[inst("psram_ctrl")], kept[inst("sd_mem_path")]
+    a = ", ".join(net(pc, f"a{k}") for k in range(15, -1, -1))
+    d = ", ".join(net(mp, f"d{k}") for k in range(7, -1, -1))
+    meas = (f"wr_meas u_wr_meas (.clk({net(pc, 'clk_fx')}), .rst_n({net(pc, 'gb_reset_n')}), .wr_n({net(pc, 'wr_n')}), "
+            f".a({{{a}}}), .d({{{d}}}), .sel(wr_meas_sel), .en(wr_meas_en), .q(wr_meas_q));")
+    kept[inst("psram_ctrl")] = pc.replace("u_psram_ctrl (", "u_psram_ctrl (.meas_sel(wr_meas_sel), ", 1)
+    i = inst("gb_data_out")
+    kept[i] = kept[i].replace("u_gb_data_out (", "u_gb_data_out (.meas_en(wr_meas_en), .meas_q(wr_meas_q), ", 1)
+    i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
+    kept[i:i] = ["wire wr_meas_sel, wr_meas_en;", "wire [7:0] wr_meas_q;", meas]
 (args.out / "top.v").write_text("\n".join(kept))
 
 # block RAM sites: two columns, X3 and X19, eight RAMs each, one per 4 rows
@@ -284,6 +301,12 @@ if args.we_hold:
 if args.we_setup:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_SETUP {args.we_setup}\n" + f.read_text())
+if args.wr_meas:
+    for n in ("psram_ctrl.v", "gb_data_out.v"):
+        f = args.out / n
+        f.write_text("`define WR_MEAS\n" + f.read_text())
+    shutil.copy(repo / "stage0" / "fw7" / "wr_meas.v", args.out / "wr_meas.v")
+    srcs.append("wr_meas.v")
 if args.we_pulse:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_PULSE {args.we_pulse}\n" + f.read_text())
