@@ -24,6 +24,9 @@
 // clear and measure m. These are save RAM writes like any other, so they
 // reach the cart on every console (a write to the echo RAM, used at first,
 // did not on a Game Boy Advance), and the byte lands in the save RAM too.
+// Only a game can do it: in kernel mode the writes are ignored and the
+// readout is held off, so nothing the menu or the boot code writes can
+// take the $A000 window away from them.
 // During readout a read of $A000-$BFFF returns, by its low two address
 // bits: $A5, the smallest, the largest, and the number of times taken (up
 // to $FF), in place of the save RAM (gb_data_out).
@@ -34,20 +37,22 @@ module wr_meas (
     input wr_n,
     input [15:0] a,
     input [7:0] d,
+    input kernel_mode,              // the menu or the boot code is running, not a game
     input sel,                      // the address is a U4 access (psram_ctrl)
     output reg en,                  // readout
     output reg [7:0] q
 );
     // the pins, through two flip-flops; a third for the edges
     reg [2:0] w_s;
-    reg [1:0] s_s, r_s;
+    reg [1:0] s_s, r_s, k_s;
     reg [15:0] a1, a2, a3;
     reg [7:0] d1, d2, d3;
-    initial begin w_s = 0; s_s = 0; r_s = 0; end
+    initial begin w_s = 0; s_s = 0; r_s = 0; k_s = 2'b11; end
     always @(posedge clk) begin
         w_s <= {w_s[1:0], !wr_n};
         s_s <= {s_s[0], sel};
         r_s <= {r_s[0], !rst_n};
+        k_s <= {k_s[0], kernel_mode};
         a1 <= a; a2 <= a1; a3 <= a2;
         d1 <= d; d2 <= d1; d3 <= d2;
     end
@@ -99,13 +104,13 @@ module wr_meas (
 
         // the control writes
         if (fell) hit <= 0;
-        else if (w & a2[15:4] == 12'hbfa & d2 == 8'h5a) begin hit <= 1; hit_n <= a2[3:0]; end
+        else if (w & a2[15:4] == 12'hbfa & d2 == 8'h5a & !k_s[1]) begin hit <= 1; hit_n <= a2[3:0]; end
         if (rose & hit) begin
             en <= hit_n == 4'd1;
             armed <= hit_n[3];
             if (hit_n[3]) begin m <= hit_n[2:0]; lo <= 8'hff; hi <= 0; n <= 0; end
         end
-        if (r_s[1]) begin en <= 0; armed <= 0; end
+        if (r_s[1] | k_s[1]) begin en <= 0; armed <= 0; end
     end
 
     always @* case (a[1:0])

@@ -141,7 +141,7 @@ if args.wr_meas:
     a = ", ".join(net(pc, f"a{k}") for k in range(15, -1, -1))
     d = ", ".join(net(mp, f"d{k}") for k in range(7, -1, -1))
     meas = (f"wr_meas u_wr_meas (.clk({net(pc, 'clk_fx')}), .rst_n({net(pc, 'gb_reset_n')}), .wr_n({net(pc, 'wr_n')}), "
-            f".a({{{a}}}), .d({{{d}}}), .sel(wr_meas_sel), .en(wr_meas_en), .q(wr_meas_q));")
+            f".a({{{a}}}), .d({{{d}}}), .kernel_mode({net(pc, 'kernel_mode')}), .sel(wr_meas_sel), .en(wr_meas_en), .q(wr_meas_q));")
     kept[inst("psram_ctrl")] = pc.replace("u_psram_ctrl (", "u_psram_ctrl (.meas_sel(wr_meas_sel), ", 1)
     i = inst("gb_data_out")
     kept[i] = kept[i].replace("u_gb_data_out (", "u_gb_data_out (.meas_en(wr_meas_en), .meas_q(wr_meas_q), ", 1)
