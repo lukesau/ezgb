@@ -59,4 +59,28 @@ known times: 122 ns setup, 244 ns low and 61 ns hold read back as `0A`,
 reads back as `AW` `02`. The ROM in SameBoy on both models, with
 the made-up numbers of `make fake`.
 
+## Results
+
+2026-12-27, a Game Boy Advance SP with an FW5 cart, 10 passes. Work RAM and
+cart ROM columns are the same, so one of each speed is shown:
+
+| Row | Single speed | ns | Double speed | ns |
+|---|---|---|---|---|
+| `SU` | `1B`-`1F` | 330-378 | `0D`-`10` | 159-195 |
+| `WL` | `1C`-`1F` | 342-378 | `0D`-`10` | 159-195 |
+| `AH` | `12`-`15` | 220-256 | `09`-`0B` | 110-134 |
+| `DS` | `00`-`02` | 0-24 | `00`-`02` | 0-24 |
+| `DH` | `02`-`03` | 24-37 | `02`-`03` | 24-37 |
+| `AW N` | `00` | | `00` | |
+| `WR N` | `FF` | | `FF` | |
+
+The three parts add up to the CPU cycle (954 ns, 477 ns in double speed).
+The address never moves while `/WR` is low, and the data is there within
+two clock cycles of `/WR` falling and stays two or three after it rises.
+
+The control writes were first at `$E5Ax` in the echo RAM; on this console
+the firmware never saw them. A build that took them at `$BFAx` in any mode
+would not boot a kernel (an updater started as `ezgb.dat` brought the cart
+back); the cause was not found. They are now taken only in a game.
+
 The font is GBDK's 8px font (`stage1/font/font8.txt`).
