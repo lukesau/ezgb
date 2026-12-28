@@ -38,9 +38,11 @@ time, and the firmware keeps the smallest and the largest of it:
 
 A run is the first half of the save RAM written twice, 16,384 writes that
 each change their byte. The ROM does six runs, one per time, in each of
-four ways, one column each: from work RAM in single speed (`R1`) and
-double speed (`R2`), and from cart ROM in single (`C1`) and double speed
-(`C2`). It repeats, and the numbers are over all passes. On a Game Boy the
+four ways, one column each: writes that change every byte in single speed
+(`C1`) and double speed (`C2`), and writes of the value already there in
+single (`S1`) and double speed (`S2`; six of its writes still change a
+byte, the control writes among them). Version 1.0 had work RAM and cart
+ROM columns instead (`R1` `R2` `C1` `C2`), which read the same. It repeats, and the numbers are over all passes. On a Game Boy the
 double speed columns stay `--`. Without the firmware the last line says
 `NO TIMING FIRMWARE`.
 
@@ -61,7 +63,7 @@ the made-up numbers of `make fake`.
 
 ## Results
 
-2026-12-27, a Game Boy Advance SP with an FW5 cart, 10 passes. Work RAM and
+2026-12-27, version 1.0, a Game Boy Advance SP with an FW5 cart, 10 passes. Work RAM and
 cart ROM columns are the same, so one of each speed is shown:
 
 | Row | Single speed | ns | Double speed | ns |
@@ -77,6 +79,31 @@ cart ROM columns are the same, so one of each speed is shown:
 The three parts add up to the CPU cycle (954 ns, 477 ns in double speed).
 The address never moves while `/WR` is low, and the data is there within
 two clock cycles of `/WR` falling and stays two or three after it rises.
+
+2026-12-28, version 1.0, davidmorom's two Game Boy Colors (issue 22), 5
+passes each, single speed / double speed:
+
+| Row | CPU CGB B (works) | CPU CGB (fails) |
+|---|---|---|
+| `SU` | `1B`-`1D` / `0C`-`0E` | `00`-`1D` / `00`-`0E` |
+| `WL` | `1D`-`1E` / `0E`-`0F` | `1D`-`1E` / `0E`-`0F` |
+| `AH` | `0A`-`15` / `05`-`0B` | `00`-`15` / `00`-`0B` |
+| `DS` | `00`-`01` | `00`-`02` |
+| `DH` | `02`-`03` | `02`-`03` |
+| `AW N` | `00` | `FF` |
+| `AW MAX` | `00` | `1D` / `0E` |
+
+The `/WR` pulse and the data are the same on both. On the CPU CGB the
+firmware sees an address line change at the moment `/WR` falls or just
+after it (`SU MIN` 0, `AW MAX` the whole pulse), in at least 255 writes of a
+run; on the CPU CGB B and the Advance SP, never. Which lines, and whether
+they move or only glitch, this version cannot tell. One explanation to
+test: with no `/RD` the FPGA drives the data bus until `/WR` falls, with
+the byte now in the save RAM, so for a moment it and the console drive
+against each other on every bit the write changes, and the disturbance
+reaches the address lines. That would fit the errors only happening when a
+byte changes. Version 1.1 tests it: its `S` columns write the value
+already there.
 
 The control writes were first at `$E5Ax` in the echo RAM; on this console
 the firmware never saw them. A build that took them at `$BFAx` in any mode

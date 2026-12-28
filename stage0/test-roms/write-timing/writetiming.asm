@@ -197,14 +197,16 @@ Pass:
     add LOW(MEAS_ARM)
     ld l, a
     ld [hl], MEAS_KEY
+    ; columns 0 and 1 change every byte (the complement first), 2 and 3
+    ; write the pattern over itself
     ldh a, [hCol]
     cp 2
-    jr nc, .rom
+    ld a, $2F           ; cpl
+    jr c, .chg
+    xor a               ; nop
+.chg
+    ld [RamRun.cpl], a
     call RamRun
-    jr .ran
-.rom
-    call RomRun
-.ran
 IF DEF(FAKE)
     ld hl, Fake
 ELSE
@@ -471,8 +473,8 @@ Hex1:
     ret
 
 
-TxtTitle: db "WRITE TIMING 1.0    "
-TxtHead:  db "       R1 R2 C1 C2  "
+TxtTitle: db "WRITE TIMING 1.1    "
+TxtHead:  db "       C1 C2 S1 S2  "
 TxtOk:    db "PASS 0000           "
 TxtNoFw:  db "NO TIMING FIRMWARE  "
 Colors:   db $FF, $7F, $FF, $7F, $00, $00, $00, $00
@@ -484,45 +486,40 @@ Font:
 INCLUDE "font.inc"
 FontEnd:
 
-; ---- the writes: the complement of the pattern over the whole first half
-; of the save RAM, then the pattern, so that every write changes its byte.
-; \1 a suffix for the labels
-MACRO RUN
-    ld hl, $A000
-.b\1
-    ld a, h
-    rlca
-    xor l
-    cpl
-    ld [hl], a
-    inc hl
-    ld a, h
-    cp $C0
-    jr nz, .b\1
-    ld hl, $A000
-.a\1
-    ld a, h
-    rlca
-    xor l
-    ld [hl], a
-    inc hl
-    ld a, h
-    cp $C0
-    jr nz, .a\1
-    ld a, MEAS_KEY          ; readout, from the same place as the writes
-    ld [MEAS_READ], a
-    ret
-ENDM
-
-SECTION "romrun", ROMX[$4000], BANK[1]
-RomRun:
-    RUN rom
+; ---- the writes, run from work RAM: the whole first half of the save RAM
+; twice. At .cpl a cpl makes the first time the complement of the pattern,
+; so that every write changes its byte; a nop makes both times the pattern,
+; so that none does.
 
 SECTION "ramcode", ROM0
 RamCode:
 LOAD "ramcode run", WRAM0[$C800]
 RamCodeRun:
 RamRun:
-    RUN ram
+    ld hl, $A000
+.b
+    ld a, h
+    rlca
+    xor l
+.cpl
+    cpl
+    ld [hl], a
+    inc hl
+    ld a, h
+    cp $C0
+    jr nz, .b
+    ld hl, $A000
+.a
+    ld a, h
+    rlca
+    xor l
+    ld [hl], a
+    inc hl
+    ld a, h
+    cp $C0
+    jr nz, .a
+    ld a, MEAS_KEY          ; readout, from the same place as the writes
+    ld [MEAS_READ], a
+    ret
 ENDL
 RamCodeEnd:
