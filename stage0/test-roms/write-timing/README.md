@@ -123,6 +123,13 @@ not all: about one same-value write in 270 still shows an address change
 columns is on both consoles and is expected, the data does not change
 after such a write.
 
+2026-12-29, the same firmware with the data pads at 2 mA (`D_DRIVE=2`),
+version 1.1 on the CPU CGB, 7 passes: `AW N` `FF` `FF` `3B` `43`, every
+other row as before, and Wario Land crashes the same way. Halving the
+cart's drive changes nothing, so the cart driving against the console is
+not what matters. What the `S` columns show still stands: the address
+changes go with the data lines switching at the start of a write.
+
 The control writes were first at `$E5Ax` in the echo RAM; on this console
 the firmware never saw them. A build that took them at `$BFAx` in any mode
 would not boot a kernel (an updater started as `ezgb.dat` brought the cart
