@@ -31,6 +31,8 @@ RTC=2026-09-08 10:15:32
 | `AUTOSAVE` | `0` or `1`: a copy of the SET tab's AUTO SAVE box | the SET tab, every launch |
 | `RTC` | The last good clock reading, as `YYYY-MM-DD HH:MM:SS`. Read as six numbers split on any punctuation, using the last two digits of each | every launch, save backup and TIME SET |
 | `RTCSD` | `0`: turn the clock backup off entirely, the SET tab's `RTC: NO SD` | the SET tab |
+| `RTCCAL` | The clock's drift as two numbers, `days,seconds`: every that many days the clock runs it is given that many seconds, taken off when the second is negative. Missing: no correction ([the clock's drift](#the-clocks-drift)). The 1.06 mod only | by hand, or the question after a TIME SET |
+| `RTCREF` | When the clock was last right, the seconds put in since, and `1` when that was a TIME SET: `2026-12-02 10:15:32 +4 1`. The 1.06 mod only | TIME SET and boot |
 
 Path values are at most 120 characters and start with `/`.
 
@@ -93,6 +95,73 @@ difference zeroes the game's clock. `RtcNegClampHook` (`01:7620`) replaces
 the sign test (`01:4e33`): a negative difference is taken as 0 and the
 saved clock is used as it is, so the game only loses the gap. 1.04e has no
 such routine, so the hook is not ported there.
+
+## The clock's drift
+
+The clock's crystal is off by a few seconds a week on a good cart and a
+few a day on a bad one, always the same way, and the PCF8563 has no
+register to trim it. The 1.06 mod corrects it in the kernel
+([rtccal.c](../kernel/mod-1.06/source/rtccal.c)). The 0918 mod keeps the
+two lines as they are and does nothing with them.
+
+**The line.** `RTCCAL=10,14` is a clock that loses 14 seconds in 10 days:
+every 10 days it runs, 14 seconds are put in. `RTCCAL=1,-2` is one that
+gains 2 seconds a day. The days are 1 to 9999, and more than 24 seconds a
+day is not read as drift: such a line counts as missing and is gone at the
+next write. There is no row for it on the SET tab.
+
+**By hand.** Set the time on the SET tab against a good clock. Some days
+later, at the same time of day, see how far off it is and type the line:
+the days since and the seconds it lost. The next boot puts those seconds
+in, since they are due from the TIME SET on, and keeps the clock right
+from there.
+
+**By the question.** Every TIME SET writes `RTCREF`, so the kernel knows
+when the clock was last right. A TIME SET a week or more after that one
+also knows how far the clock was off, and asks:
+
+```
+CALIBRATE CLOCK?
+LOST 14 SEC
+IN 10 DAYS
+[B]no | [A]yes
+```
+
+A writes those two numbers as `RTCCAL`, B leaves the line as it was. The
+first TIME SET on this kernel has nothing to measure from, so it only
+writes `RTCREF` and the question waits for the next one. It needs all of:
+
+- an `RTCREF` that was a TIME SET, a week to four years before. Under a
+  week a second of error in the setting is too much of the answer;
+- a clock that kept its time since: any of the clock prompts at boot drops
+  `RTCREF`;
+- a clock that was 3 seconds or more from where the line as it is would
+  have it. Under that there is nothing to gain, so a clock that is
+  calibrated and set again for summer time is not asked about;
+- no more than 24 seconds a day, which is someone fixing a wrong time and
+  not a crystal.
+
+The part of a change that is within two minutes of a quarter hour or a
+multiple is a time zone or summer time and is taken off first. The drift
+is the seconds this TIME SET moved the clock plus the ones the kernel put
+in since `RTCREF`, so a second TIME SET refines a line that is already
+there. It is written as whole days, with the seconds scaled to match.
+
+**At boot.** After the clock check, and only when that raised no prompt:
+the seconds due are the time since `RTCREF` at the line's rate. When the
+clock is five or more seconds from that, it is stepped, and the count in
+`RTCREF` and `RTC=` are written. `RTCREF` stays where it is, so nothing
+is lost to rounding, and a cart that is booted every day is stepped every
+few days. A boot that steps nothing writes nothing. A line with no
+`RTCREF`, typed into a file that never had a TIME SET, counts from that
+boot, and its `RTCREF` is marked as not a TIME SET.
+
+`RTCSD=0` turns this off with the rest.
+
+`tools/test-rtccal.sh` in the 1.06 mod runs the arithmetic on a PC.
+Whether the chip restarts its second when it is written is not known. If
+it does, each step loses half a second on average, and the next question
+takes that up.
 
 ## The AUTO SAVE backup
 

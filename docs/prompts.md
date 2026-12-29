@@ -105,6 +105,23 @@ its own `DrawString12` call with a pixel x, so the proportional font does not
 misalign the columns; the two options are separate calls for the same
 reason.
 
+## Clock calibration
+
+The 1.06 mod only: `cal_prompt` in `rtccal.c`, after a TIME SET that
+measured the clock's drift ([ezgb-cfg.md](ezgb-cfg.md#the-clocks-drift)).
+The frame, rules and button row of the RTC restore prompt, with two lines
+in it at tile rows 6 and 8, or y 48 and 64 in a 12px font:
+
+```
+CALIBRATE CLOCK?
+LOST 14 SEC
+IN 10 DAYS
+[B]no | [A]yes
+```
+
+`GAINED` for a clock that runs fast. The SET tab's first page is drawn
+again under it once it is answered.
+
 ## BATTERY DRY
 
 Stock: the Reading box's rectangle, (35,37)-(125,108), with `BATTERY`,

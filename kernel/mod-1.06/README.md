@@ -114,6 +114,8 @@ under the site.
 | Stars and play counts | `source/plays.c`, `source/browser.c`, `source/list12.c`, `source/rommenu.c`, `source/setpage.c`, `source/ezcfg.c` |
 | A text viewer for `.txt`, `.ini`, `.md` and `.cfg` | `source/textview.c`, `source/rommenu.c` |
 | The daily save backup | `source/savemgr.c`, `source/sdlist.c`, `source/ezcfg.c` |
+| The clock's drift corrected: `RTCCAL=days,seconds` in `/EZGB.CFG`, typed in or written by the question a TIME SET asks a week or more after the last one ([docs/ezgb-cfg.md](../../docs/ezgb-cfg.md#the-clocks-drift)). `tools/test-rtccal.sh` runs the arithmetic on a PC. In SameBoy, whose clock is the PC's and cannot be set: a boot steps the clock and writes the count, the question comes up in both fonts, A writes the line and B does not, and a first TIME SET only writes `RTCREF=`. Not run on a cart | `source/rtccal.c`, `source/rtccal.h`, `source/ezcfg.c`, `source/RTC.c`, `tools/test-rtccal.sh`, `makefile` |
+| The status box is in bank 31 of the Chinese build: its bank 8 had no room left for the settings file's two new lines | `source/msgbox.c` |
 | Custom and DV themes, the SLIM font, and the rest of the settings file | `source/ezcfg.c`, `source/font12.c`, `source/font12_data.s`, `source/setpage.c` |
 | The HELP tab: a line each for the firmware and the kernel with the versions of their mods (`FW6 MOD 1.2`, `K1.06 MOD 1.3`), the site, where the mod is from, the SD speed. The firmware's is there when stage1 leaves it in save RAM ([psram-map.md](../../docs/psram-map.md#marks-from-stage1)), which starts after FW6 mod 1.1. In the 12px fonts from x 4 | `VERSION`, `makefile`, `source/ui_text.h`, `source/Help.c`, `source/ezcfg.c` |
 
