@@ -53,6 +53,7 @@ ap.add_argument("--we-pulse", type=int, help="a test: end the Game Boy's save RA
 ap.add_argument("--we-hold", type=int, help="FW7, a test: stretch the Game Boy's save RAM write by up to this many clk_fx cycles, data latched (psram_ctrl.v WE_HOLD)")
 ap.add_argument("--we-setup", type=int, help="FW7, a test: start the Game Boy's save RAM write this many clk_fx cycles after the address (psram_ctrl.v WE_SETUP)")
 ap.add_argument("--wr-meas", action="store_true", help="FW7, a measurement: time the Game Boy's save RAM writes (stage0/fw7/wr_meas.v)")
+ap.add_argument("--d-drive", type=int, help="a test: drive the Game Boy's data bus (P3 P9 P10 P12 P13 P15 P16 P19) at this many mA, not the stock 4")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
 args = ap.parse_args()
 if args.page_hold and args.fw != "fw6":
@@ -285,6 +286,9 @@ if place:
 hand = repo / "stage0" / "ise" / f"{args.fw}.ucf"
 ucf.append(f"\n# {hand.relative_to(repo)}")
 ucf.append(hand.read_text())
+if args.d_drive:
+    ucf.append("# --d-drive: the Game Boy's data bus, D0 to D7")
+    ucf += [f'NET "P{n}" DRIVE = {args.d_drive};' for n in (3, 9, 10, 12, 13, 15, 16, 19)]
 (args.out / "top.ucf").write_text("\n".join(ucf) + "\n")
 
 srcs = []
