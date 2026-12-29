@@ -150,6 +150,33 @@ cart's drive changes nothing, so the cart driving against the console is
 not what matters. What the `S` columns show still stands: the address
 changes go with the data lines switching at the start of a write.
 
+2026-12-29, version 1.2 on the CPU CGB, 572 passes:
+
+| Row | `C1` | `C2` | `S1` | `S2` |
+|---|---|---|---|---|
+| `AW N` | `FF` | `FF` | `18` | `1A` |
+| `AL MAX` | `02` | `02` | `02` | `02` |
+| `MK LO` | `00` | `00` | `00` | `00` |
+| `MK HI` | `50` | `50` | `50` | `50` |
+
+`ERRORS, FIX 0 TO 3`: `0020` `001D` `0000` `0000`.
+
+Only A12 and A14 change, and only in the first two cycles (about 25 ns)
+after `/WR` falls. Holding A0 does nothing (29 wrong bytes against 32 for
+the normal write). Starting the write two to three cycles after `/WR`
+fell gives no wrong byte in 572 passes, with or without the A0 hold: the
+write then starts after the address lines have settled. A14 is part of
+the save RAM's select, so while it is wrong the chip is deselected and
+the write strobe is cut short at an address that may be wrong in A12.
+
+This also explains the `WE_SETUP` test, which made things far worse. It
+counted its delay from the select, not from `/WR`: the write started with
+`/WR` as always, the A14 change dropped the select and with it the write
+for three cycles, and the short first pulse was all the worse for it.
+
+On the Advance SP the same firmware and ROM ran 619 passes with every row
+`00` and no wrong byte under any of the four.
+
 The control writes were first at `$E5Ax` in the echo RAM; on this console
 the firmware never saw them. A build that took them at `$BFAx` in any mode
 would not boot a kernel (an updater started as `ezgb.dat` brought the cart
