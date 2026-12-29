@@ -20,7 +20,13 @@
 #include "list12.h"
 #include "font12.h"
 
+/* with modbank2.h's files, but in the Chinese build bank 8 is full with
+   them: there it is with ff_5.c */
+#ifdef LANG_ZH
+#pragma bank 31
+#else
 #include "modbank2.h"
+#endif
 
 /* the box's line: s is n characters, in RAM */
 static void msg_draw(const UINT8 *s, UINT8 n)
