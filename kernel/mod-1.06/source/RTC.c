@@ -661,6 +661,7 @@ enter2:
 					if(edit_datetime[_MIN]  > 59) edit_datetime[_MIN]  = 0;
 					if(edit_datetime[_SEC]  > 59) edit_datetime[_SEC]  = 0;
 					
+					cfg_timeset_before();	/* mod: the clock as it is, for RTCCAL= */
 					//send time
 					hw_set_page(A000Address_RTC);
 					*((volatile UINT8 *)(Base_RTCbuffer+8))=BCD(edit_datetime[_SEC]);//Seconds_re
@@ -680,7 +681,14 @@ enter2:
 					
 					Set_RTCplus(01);	
 					hw_set_page(A000Address_TF);	
-					cfg_timeset((const UINT8 *)edit_datetime);	/* mod: the new time to /EZGB.CFG */
+					/* mod: the new time to /EZGB.CFG. The question about the
+					   clock's drift may have been up (rtccal.c): the page again */
+					if(cfg_timeset((const UINT8 *)edit_datetime))
+					{
+						SET_PAGE_CLEAR();
+						select = 0;
+						goto page1;
+					}
 				}
 			}
 			else/* if(select==1)*/ {//select==1

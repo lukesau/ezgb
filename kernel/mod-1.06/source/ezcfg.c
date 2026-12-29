@@ -8,6 +8,13 @@
      RTC=2026-11-24 12:35:51   the last good reading of the clock chip
      AUTOSAVE=1                a copy of the SET tab's AUTO SAVE box
      RTCSD=0                   turns the clock backup off
+     RTCCAL=10,14              the clock's drift: every 10 days it runs it
+                               is given 14 seconds, taken off when negative.
+                               Typed in, or written by the question after a
+                               TIME SET (rtccal.c)
+     RTCREF=2026-12-02 10:15:32 +4 1
+                               when the clock was last right, the seconds
+                               put in since, and 1 for a TIME SET
      BOOTROM=1                 every launch resets through the boot ROM
      SGB=1                     SGB BOOT: turns the record in save RAM on (0: off)
                                at the next boot. Written only when the file
@@ -51,6 +58,7 @@
 #include "ezcfg.h"
 #include "plays.h"
 #include "font12.h"
+#include "rtccal.h"
 
 /* bank 2, or bank 8 in the Chinese build, whose bank 2 is full of its own
    text code */
@@ -254,7 +262,7 @@ static UINT8 key_tail(const char *s, const char *t)
 
 /* 0 for a line this kernel does not know, else 1 RTC, 2 AUTOSAVE, 3 RTCSD,
    4 BOOTROM, 5 FLAUNCH, 6 SGB, 7 THEME, 8 UI, 9 TAGS, 10 DAILYBACKUP,
-   12 COLORS. LASTROM= of the 0918 mod (it was 11 until 2026-11-25) is a
+   12 COLORS, 13 HIDE, 14 RTCCAL, 15 RTCREF. LASTROM= of the 0918 mod (it was 11 until 2026-11-25) is a
    line this kernel does not know: it is neither read nor written, and
    stays in the file as it is.
    *skip gets the length of the key and '='. */
@@ -272,6 +280,8 @@ static UINT8 line_key(const UINT8 *p, UINT8 *skip)
 	if((*skip = key_is(p, "DAILYBACKUP")) != 0U) return 10U;
 	if((*skip = key_is(p, "COLORS")) != 0U) return 12U;
 	if((*skip = key_is(p, "HIDE")) != 0U) return 13U;
+	if((*skip = key_is(p, "RTCCAL")) != 0U) return CAL_KEY_RATE;
+	if((*skip = key_is(p, "RTCREF")) != 0U) return CAL_KEY_REF;
 	return 0U;
 }
 
@@ -453,6 +463,7 @@ static UINT16 file_read(UINT8 keep)
 			else if(k == 10U) cfg_daily = (c == '1') ? 1U : 0U;
 			else if(k == 12U) parse_colors(SD_buffer + rd + skip, SD_buffer + eol);
 			else if(k == 13U) files_hide = (c == '0') ? 0U : 1U;
+			else if(k >= CAL_KEY_RATE) cal_parse(k, SD_buffer + rd + skip, SD_buffer + eol);
 			else
 			{
 				/* FLAUNCH= */
@@ -513,7 +524,7 @@ static void file_write(void)
 	cfg_pending = 0U;		/* the file is about to have everything */
 
 	at = file_read(1U);
-	for(k = 1U; k <= 13U; k++)
+	for(k = 1U; k <= CAL_KEY_REF; k++)
 	{
 		p = line;
 		if(k == 1U)
@@ -596,6 +607,11 @@ static void file_write(void)
 			if(files_hide) continue;
 			memcpy(p, "HIDE=0", 6U);
 			p += 6;
+		}
+		else if(k >= CAL_KEY_RATE)
+		{
+			p = cal_line(k, p);
+			if(p == line) continue;
 		}
 		else
 		{
@@ -830,7 +846,8 @@ UINT8 cfg_played(UINT8 *dst) __banked
 	return 1U;
 }
 
-static void clock_check(void)
+/* 1 when the reading was not to be trusted and the prompt came up */
+static UINT8 clock_check(void)
 {
 	UINT8 why;
 	UINT8 first[6];
@@ -841,7 +858,7 @@ static void clock_check(void)
 	else if(now[0] == 0U) why = 0U;
 	else if(now_flags & NOW_LOWV) why = 2U;
 	else if(later(cfg_rtc, now)) why = 3U;
-	else return;
+	else return 0U;
 
 	/* A suspect reading may be the FPGA's copy of the registers not filled
 	   yet early in a cold boot: wait, then read until two readings a frame
@@ -859,10 +876,11 @@ static void clock_check(void)
 	else if(now[0] == 0U) why = 0U;
 	else if(now_flags & NOW_LOWV) why = 2U;
 	else if(later(cfg_rtc, now)) why = 3U;
-	else return;
+	else return 0U;
 
 	if(clock_prompt(why)) clock_write(cfg_rtc);
 	else if((why == 2U) && !(now_flags & NOW_BAD)) clock_write(now);	/* clears the flag */
+	return 1U;
 }
 
 /* ---- the console, for the jump past the boot ROM ---- */
@@ -1230,6 +1248,7 @@ void cfg_boot(void) __banked
 	custom_ok = 0U;
 	custom_acc = 0U;
 	cfg_found = 0U;
+	cal_reset();
 	file_read(0U);
 	if(!cfg_found) flaunch_legacy();
 	theme_apply();
@@ -1245,7 +1264,25 @@ void cfg_boot(void) __banked
 		info_put(0x000U, 0U);
 		if(cfg_have_autosave) info_put(0x200U, cfg_autosave);
 	}
-	if(cfg_rtcsd && cfg_have_rtc) clock_check();
+	if(cfg_rtcsd)
+	{
+		/* the clock's drift (rtccal.c), unless the reading is no good */
+		UINT8 r = cfg_have_rtc ? clock_check() : 0U;
+
+		clock_read();
+		if(r || (!now_flags && now[0]))
+		{
+			r = cal_boot(now, r);
+			if(r & CAL_CLOCK)
+			{
+				/* stepped back, the clock can be behind RTC= */
+				clock_write(now);
+				memcpy(cfg_rtc, now, 6U);
+				cfg_have_rtc = 1U;
+			}
+			if(r) file_write();
+		}
+	}
 	hw_set_page(A000Address_TF);
 }
 
@@ -1333,11 +1370,26 @@ void cfg_launch(UINT8 count) __banked
 	hw_set_page(A000Address_TF);
 }
 
-/* TIME SET confirmed. t is the SET tab's edited time, indexed by RTC.h's
-   _SEC to _YEAR. */
-void cfg_timeset(const UINT8 *t) __banked
+/* TIME SET is about to write the chip: what it reads now, for the drift
+   (rtccal.c) */
+static UINT8 set_old[6];
+static UINT8 set_old_ok;
+
+void cfg_timeset_before(void) __banked
 {
-	if(!cfg_rtcsd) return;
+	clock_read();
+	set_old_ok = (!now_flags && now[0]) ? 1U : 0U;
+	memcpy(set_old, now, 6U);
+}
+
+/* TIME SET confirmed. t is the SET tab's edited time, indexed by RTC.h's
+   _SEC to _YEAR. 1 when the question about the drift was up, and the page
+   is to be drawn again. */
+UINT8 cfg_timeset(const UINT8 *t) __banked
+{
+	UINT8 asked;
+
+	if(!cfg_rtcsd) return 0U;
 	cfg_rtc[0] = t[6];
 	cfg_rtc[1] = t[5];
 	cfg_rtc[2] = t[3];
@@ -1345,7 +1397,10 @@ void cfg_timeset(const UINT8 *t) __banked
 	cfg_rtc[4] = t[1];
 	cfg_rtc[5] = t[0];
 	cfg_have_rtc = 1U;
+	asked = cal_timeset(set_old, set_old_ok, cfg_rtc);
+	if(asked) cal_prompt();
 	file_write();
+	return asked;
 }
 
 /* The AUTO SAVE box changed */
