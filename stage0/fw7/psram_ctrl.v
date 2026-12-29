@@ -294,6 +294,17 @@ module psram_ctrl (
     initial we_su = 0;
     always @(posedge clk_fx) we_su <= u4_sel ? {we_su[`WE_SETUP-2:0], 1'b1} : 0;
     wire we_gb_p = we_gb & we_su[`WE_SETUP-1];
+`elsif WE_DELAY
+    // The fix for issue 22: the write to U4 starts WE_DELAY to WE_DELAY + 1
+    // cycles of clk_fx after /WR fell. On the first Game Boy Color CPU
+    // (CPU CGB) A12 and A14 change for up to two cycles after /WR falls
+    // (stage0/test-roms/write-timing/README.md); A14 is part of U4's
+    // select, so the strobe was cut short there, at an address that could
+    // be wrong. The write ends with /WR as before.
+    reg [`WE_DELAY:0] we_dl;
+    initial we_dl = 0;
+    always @(posedge clk_fx) we_dl <= {we_dl[`WE_DELAY-1:0], !wr_n};
+    wire we_gb_p = we_gb & we_dl[`WE_DELAY];
 `elsif WR_MEAS
     wire we_gb_p = we_gb & meas_we_ok;
 `else

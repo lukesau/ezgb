@@ -52,6 +52,7 @@ ap.add_argument("--blocks", type=pathlib.Path, help="the block files, for --deri
 ap.add_argument("--we-pulse", type=int, help="a test: end the Game Boy's save RAM write this many clk_fx cycles in (psram_ctrl.v WE_PULSE)")
 ap.add_argument("--we-hold", type=int, help="FW7, a test: stretch the Game Boy's save RAM write by up to this many clk_fx cycles, data latched (psram_ctrl.v WE_HOLD)")
 ap.add_argument("--we-setup", type=int, help="FW7, a test: start the Game Boy's save RAM write this many clk_fx cycles after the address (psram_ctrl.v WE_SETUP)")
+ap.add_argument("--we-delay", type=int, help="FW7: start the Game Boy's save RAM write this many clk_fx cycles after /WR fell (psram_ctrl.v WE_DELAY)")
 ap.add_argument("--wr-meas", action="store_true", help="FW7, a measurement: time the Game Boy's save RAM writes (stage0/fw7/wr_meas.v)")
 ap.add_argument("--d-drive", type=int, help="a test: drive the Game Boy's data bus (P3 P9 P10 P12 P13 P15 P16 P19) at this many mA, not the stock 4")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
@@ -306,6 +307,9 @@ if args.we_hold:
 if args.we_setup:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_SETUP {args.we_setup}\n" + f.read_text())
+if args.we_delay:
+    f = args.out / "psram_ctrl.v"
+    f.write_text(f"`define WE_DELAY {args.we_delay}\n" + f.read_text())
 if args.wr_meas:
     for n in ("psram_ctrl.v", "gb_data_out.v"):
         f = args.out / n
