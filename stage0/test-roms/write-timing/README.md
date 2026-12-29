@@ -53,6 +53,26 @@ address, and it takes the data that is there when that ends. So the time
 it has is `WL`, less whatever `AW MAX` cuts off the end, and the data has
 to be there `DS` into it.
 
+## Version 1.2
+
+The FPGA has no room for more, so the firmware that goes with version 1.2
+(the same `--wr-meas` build, later source) drops the times above, which
+are known, and watches only the address during a write:
+
+| Row | |
+|---|---|
+| `AW N` | writes in a run whose address changed while `/WR` was low, up to `FF` |
+| `AL MAX` | the longest time from `/WR` falling to the last such change |
+| `MK LO`, `MK HI` | the address lines that changed, one bit a line: A0-A7, A8-A15 |
+
+The firmware can also change the save RAM write when the ROM asks
+(`$A0` + n written to `$BFA2`, only in a game): 1 holds A0 to the chip
+from before `/WR` fell until after it rose, 2 starts the write two to
+three cycles late, 3 does both. After the measurement each pass writes
+the whole save RAM twice under each of the four, in both speeds, every
+write changing its byte, and reads it back. `ERRORS, FIX 0 TO 3` shows the
+wrong bytes for each, four digits, 0 being the normal write.
+
 ## Checked
 
 The firmware's module in simulation (Icarus Verilog) against writes with

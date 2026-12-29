@@ -142,12 +142,13 @@ if args.wr_meas:
     a = ", ".join(net(pc, f"a{k}") for k in range(15, -1, -1))
     d = ", ".join(net(mp, f"d{k}") for k in range(7, -1, -1))
     meas = (f"wr_meas u_wr_meas (.clk({net(pc, 'clk_fx')}), .rst_n({net(pc, 'gb_reset_n')}), .wr_n({net(pc, 'wr_n')}), "
-            f".a({{{a}}}), .d({{{d}}}), .kernel_mode({net(pc, 'kernel_mode')}), .sel(wr_meas_sel), .en(wr_meas_en), .q(wr_meas_q));")
-    kept[inst("psram_ctrl")] = pc.replace("u_psram_ctrl (", "u_psram_ctrl (.meas_sel(wr_meas_sel), ", 1)
+            f".a({{{a}}}), .d({{{d}}}), .kernel_mode({net(pc, 'kernel_mode')}), .sel(wr_meas_sel), .en(wr_meas_en), "
+            f".a0_x(wr_meas_a0), .we_ok(wr_meas_we_ok), .q(wr_meas_q));")
+    kept[inst("psram_ctrl")] = pc.replace("u_psram_ctrl (", "u_psram_ctrl (.meas_sel(wr_meas_sel), .meas_a0(wr_meas_a0), .meas_we_ok(wr_meas_we_ok), ", 1)
     i = inst("gb_data_out")
     kept[i] = kept[i].replace("u_gb_data_out (", "u_gb_data_out (.meas_en(wr_meas_en), .meas_q(wr_meas_q), ", 1)
     i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
-    kept[i:i] = ["wire wr_meas_sel, wr_meas_en;", "wire [7:0] wr_meas_q;", meas]
+    kept[i:i] = ["wire wr_meas_sel, wr_meas_en, wr_meas_a0, wr_meas_we_ok;", "wire [7:0] wr_meas_q;", meas]
 (args.out / "top.v").write_text("\n".join(kept))
 
 # block RAM sites: two columns, X3 and X19, eight RAMs each, one per 4 rows

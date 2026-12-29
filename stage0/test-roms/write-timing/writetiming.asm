@@ -20,11 +20,14 @@ DEF rIE    EQU $FFFF
 ; the firmware's control writes: $5A to these save RAM addresses
 DEF MEAS_OFF  EQU $BFA0
 DEF MEAS_READ EQU $BFA1
-DEF MEAS_ARM  EQU $BFA8     ; plus the time to measure, 0-5
+DEF MEAS_ARM  EQU $BFA8     ; plus what to take, 0-1
 DEF MEAS_KEY  EQU $5A
+DEF MEAS_FIX  EQU $BFA2     ; $A0 plus the changes to the write to turn on, 0-3
+DEF FIX_KEY   EQU $A0
+DEF NFIX EQU 4
 
-DEF NROW EQU 13
-DEF NMODE EQU 6
+DEF NROW EQU 4
+DEF NMODE EQU 2
 DEF NREG EQU 4
 
 SECTION "vars", HRAM
@@ -35,11 +38,13 @@ hRow:      db
 hMode:     db
 hNoFw:     db
 hMap:      db
+hFix:      db
 
 SECTION "wram", WRAM0[$C000]
 wLine:     ds 20
 wReg:      ds NREG
 wS:        ds NROW * 4      ; a row's four columns together
+wErr:      ds NFIX * 2      ; wrong bytes read back, per set of changes
 
 SECTION "rst38", ROM0[$0038]
     jr @
@@ -52,19 +57,13 @@ SECTION "entry", ROM0[$0100]
 SECTION "main", ROM0[$0150]
 ; per row: the time measured (the firmware's 0-5), the register read (1
 ; smallest, 2 largest, 3 how many), and how a new reading joins the old
-; (0 smallest, 1 largest)
+; (0 smallest, 1 largest, 2 its bits added)
 Rows:
-    db 0, 1, 0,  0, 2, 1    ; su
-    db 1, 1, 0,  1, 2, 1    ; wl
-    db 2, 1, 0,  2, 2, 1    ; ah
-    db 3, 1, 0,  3, 2, 1    ; ds
-    db 4, 1, 0,  4, 2, 1    ; dh
-    db 5, 3, 1,  5, 2, 1    ; aw
-    db 1, 3, 0              ; writes seen
+    db 0, 3, 1              ; aw: writes with an address change
+    db 0, 2, 1              ; al
+    db 1, 1, 2,  1, 2, 2    ; mk
 Labels:
-    db "SU MIN", "SU MAX", "WL MIN", "WL MAX", "AH MIN", "AH MAX"
-    db "DS MIN", "DS MAX", "DH MIN", "DH MAX", "AW N  ", "AW MAX"
-    db "WR N  "
+    db "AW N  ", "AL MAX", "MK LO ", "MK HI "
 
 Start:
     di
@@ -161,6 +160,9 @@ Start:
     jr nz, .i4
     dec c
     jr nz, .ini
+    ld hl, wErr
+    ld bc, NFIX * 2
+    call Clear
     xor a
     ldh [hNoFw], a
     ld a, $0A
@@ -175,6 +177,9 @@ Start:
     call PutText
     ld hl, TxtHead
     ld a, 1
+    call PutText
+    ld hl, TxtErr
+    ld a, 7
     call PutText
 
 Pass:
@@ -237,6 +242,9 @@ ENDC
     inc a
     cp 4
     jr nz, .col
+    ldh a, [hNoFw]
+    or a
+    call z, FixTest
     xor a
     ldh [hCol], a
     call SetSpeed       ; back to single speed
@@ -266,6 +274,74 @@ SetSpeed:
     ld a, 1
     ldh [rKEY1], a
     stop
+    ret
+
+; Each set of changes to the write in turn, in single and double speed:
+; every byte of the save RAM written twice, changing both times, then read
+; back with the changes off. The wrong bytes are counted in wErr.
+FixTest:
+    xor a
+.fix
+    ldh [hFix], a
+    xor a
+.spd
+    ldh [hCol], a
+    call SetSpeed
+    ldh a, [hFix]
+    or FIX_KEY
+    ld [MEAS_FIX], a
+    ld a, $2F           ; cpl
+    ld [RamRun.cpl], a
+    call RamRun
+    ld a, FIX_KEY
+    ld [MEAS_FIX], a
+    ld a, MEAS_KEY
+    ld [MEAS_OFF], a
+    ldh a, [hFix]
+    add a
+    ld e, a
+    ld d, 0
+    ld hl, wErr
+    add hl, de
+    ld d, h
+    ld e, l             ; de: the count, low byte first
+    ld hl, $A000
+.rd ld a, h
+    rlca
+    xor l
+    cp [hl]
+    jr z, .ok
+    ld a, h             ; the control writes' own bytes
+    cp $BF
+    jr nz, .bad
+    ld a, l
+    and $F0
+    cp $A0
+    jr z, .ok
+.bad
+    ld a, [de]
+    inc a
+    ld [de], a
+    jr nz, .ok
+    inc de
+    ld a, [de]
+    inc a
+    ld [de], a
+    dec de
+.ok inc hl
+    ld a, h
+    cp $C0
+    jr nz, .rd
+    ldh a, [hCgb]
+    or a
+    jr z, .nx
+    ldh a, [hCol]
+    xor 1
+    jr nz, .spd
+.nx ldh a, [hFix]
+    inc a
+    cp NFIX
+    jr nz, .fix
     ret
 
 ; wReg into column hCol of the rows of the time just measured.
@@ -304,7 +380,12 @@ Merge:
     ld e, l
     pop hl
     ld a, [hli]         ; how they join
-    or a
+    cp 2
+    jr nz, .mm
+    ld a, b
+    or c
+    jr .set
+.mm or a
     ld a, b
     jr nz, .max
     cp c
@@ -404,7 +485,33 @@ Draw:
     ldh a, [hPass]
     call Hex2
 .p  ld a, 17
-    jp PutLine
+    call PutLine
+    ; the wrong bytes: four counts a line
+    ld hl, wErr
+    ld a, 8
+.er ldh [hRow], a
+    ld de, wLine
+    ld b, 4
+.e4 inc hl
+    ld a, [hld]
+    call Hex2
+    ld a, [hli]
+    inc hl
+    call Hex2
+    ld a, ' '
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .e4
+    push hl
+    ldh a, [hRow]
+    call PutLine
+    pop hl
+    ldh a, [hRow]
+    inc a
+    cp 9
+    jr nz, .er
+    ret
 
 Clear:
     xor a
@@ -473,8 +580,9 @@ Hex1:
     ret
 
 
-TxtTitle: db "WRITE TIMING 1.1    "
+TxtTitle: db "WRITE TIMING 1.2    "
 TxtHead:  db "       C1 C2 S1 S2  "
+TxtErr:   db "ERRORS, FIX 0 TO 3  "
 TxtOk:    db "PASS 0000           "
 TxtNoFw:  db "NO TIMING FIRMWARE  "
 Colors:   db $FF, $7F, $FF, $7F, $00, $00, $00, $00

@@ -113,6 +113,7 @@ module psram_ctrl (
     output n_mbc1, is_mbc5
 `ifdef WR_MEAS
     , output meas_sel               // the address is a U4 access (wr_meas.v)
+    , input meas_a0, meas_we_ok     // A0 and the write gate it can change
 `endif
 );
     // ---- what the access is
@@ -293,6 +294,8 @@ module psram_ctrl (
     initial we_su = 0;
     always @(posedge clk_fx) we_su <= u4_sel ? {we_su[`WE_SETUP-2:0], 1'b1} : 0;
     wire we_gb_p = we_gb & we_su[`WE_SETUP-1];
+`elsif WR_MEAS
+    wire we_gb_p = we_gb & meas_we_ok;
 `else
     wire we_gb_p = we_gb;
 `endif
@@ -304,7 +307,11 @@ module psram_ctrl (
     assign mem_lb_n = flash_op & cnt[2] | lb_n_gb & !ld | cnt[2] & ld | flash_op & !ld;
     wire ub_n_gb = flash_op | hi_n_win1 | chk_sel | !a0;
     assign mem_ub_n = ld ? !cnt[2] : ub_n_gb;
+`ifdef WR_MEAS
+    assign mem_a0 = ld ? cnt[3] : !n_rom ? a1 : n_save ? rtc_sel0 : meas_a0;
+`else
     assign mem_a0 = ld ? cnt[3] : !n_rom ? a1 : n_save ? rtc_sel0 : a0;
+`endif
     assign mem_a_t = !ld & flash_op | !ld & n_rom & n_save_u4;
     assign mem_a13_t = n_save & hi_n_win1 & !ld | n_save & !ld & chk_sel;
     assign p85 = a13 & wr_n | !a15 & wr_n | wr_n & !a14;
