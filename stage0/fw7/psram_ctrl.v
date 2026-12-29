@@ -304,7 +304,12 @@ module psram_ctrl (
     reg [`WE_DELAY:0] we_dl;
     initial we_dl = 0;
     always @(posedge clk_fx) we_dl <= {we_dl[`WE_DELAY-1:0], !wr_n};
+`ifdef WE_DELAY_GAME
+    // a test: only in a game, the menu's writes as before
+    wire we_gb_p = we_gb & (we_dl[`WE_DELAY] | kernel_mode);
+`else
     wire we_gb_p = we_gb & we_dl[`WE_DELAY];
+`endif
 `elsif WR_MEAS
     wire we_gb_p = we_gb & meas_we_ok;
 `else
