@@ -105,6 +105,24 @@ reaches the address lines. That would fit the errors only happening when a
 byte changes. Version 1.1 tests it: its `S` columns write the value
 already there.
 
+2026-12-28, version 1.1, the same two consoles (6 and 5 passes). The CPU
+CGB B shows `AW N` `00` in all four columns. The CPU CGB:
+
+| Row | `C1` | `C2` | `S1` | `S2` |
+|---|---|---|---|---|
+| `SU` | `00`-`1D` | `00`-`0E` | `00`-`1D` | `00`-`0E` |
+| `AH` | `00`-`15` | `00`-`0B` | `00`-`15` | `00`-`0B` |
+| `AW N` | `FF` | `FF` | `3C` | `40` |
+| `AW MAX` | `1D` | `0E` | `1D` | `0E` |
+
+Writing the value already there takes the count from at least 255 (the
+counter stops there) down to 60 and 64, out of 16,381 writes. So the two
+sides driving the data bus against each other accounts for most of it, but
+not all: about one same-value write in 270 still shows an address change
+(only 6 writes of an `S` run change a byte). `DH MAX` `C4`/`E7` in the `S`
+columns is on both consoles and is expected, the data does not change
+after such a write.
+
 The control writes were first at `$E5Ax` in the echo RAM; on this console
 the firmware never saw them. A build that took them at `$BFAx` in any mode
 would not boot a kernel (an updater started as `ezgb.dat` brought the cart
