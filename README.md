@@ -258,14 +258,16 @@ proofs read a dump the checkout supplies
   doc, and several hardware docs here start from its findings.
 - **[fishcu](https://github.com/fishcu)**: shared their own EZ-Flash Junior
   research notes, which caught stock FW5 stage1's `$7FD3` write (the reason
-  the fast-load key works on CGB with stock firmware, and that mod 5.5 had
-  turned it off), the updater's `$7FC0` writes and stage1's cart type.
+  the fast-load key works on CGB with stock firmware, and that the legacy
+  kernel mod 5.5 had turned it off), the updater's `$7FC0` writes and
+  stage1's cart type.
 - **[davidesqalv](https://github.com/davidesqalv)**: his fork,
   [ezgb-dv](https://github.com/davidesqalv/ezgb-dv), had starred games, play
   count sorting, file names without extensions and a smaller status box
-  first. Mod 7.1 brings those over, and its DV theme is an homage to his
-  look: his icons and 12px font choice (Tamzen 6x12), black with lime and
-  blue. The list navigation and the daily save backup are his code.
+  first. The legacy kernel mod 7.1 brought those over, and the DV theme is
+  an homage to his look: his icons and 12px font choice (Tamzen 6x12), black
+  with lime and blue. The list navigation and the daily save backup are his
+  code.
 - **[prjcombine](https://codeberg.org/prjunnamed/prjcombine)**: coolest
   project ever. I thought reverse engineering the FPGA bitstream would be a
   research project of its own, but they already did that research.
