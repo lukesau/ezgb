@@ -73,8 +73,8 @@ trampoline, the long arithmetic and memory routines, the drawing library,
 `Draw_Text`, `joypad`, the disk I/O and the `f_*_bank` wrappers.
 
 Both sizes boot and start a game in SameBoy. On a cart the 16 bank kernel
-loads under our stage1 on FW4, FW5 and FW6, and under stock FW6 stage1
-(2026-11-30), which is the same bytes as stock FW5-0918 stage1.
+loads under our stage1 on FW4, FW5 and FW6, and under stock stage1 on FW4
+and FW5-0918 (2026-12-30, mod 1.4) and on FW6 (2026-11-30).
 
 ## Changes
 
