@@ -178,3 +178,20 @@ On an FW5 cart with the FW7 mod, version 1.2 and the control both run with
 every count 0 on our consoles (2026-12-30), a Game Boy Color with a late
 board among them.
 
+2026-12-30, the control on the `CPU CGB`, the same firmware, 20 passes:
+`READ`, `BANK`, `HI`, `INT` and `PLAIN` all `00` in both speeds, `CRASH`
+`12` and `12`, every crash listed in test 1 (`BANK`), about one per run of
+it.
+
+So the wrong banks need the MBC1 mode: the same reads from the same
+addresses are right when one register takes the whole bank number. The
+crashes do not: `BANK` crashed about once per run in the MBC1 build too
+(`0A` and `0A` in 10 passes of version 1.1). In the control `BANK` is the
+only test that still writes to `$4000-$5FFF` in its loop (the RAM bank,
+always 0), and it keeps its stack in save RAM. Every failure seen so far
+has a write to `$4000-$5FFF` shortly before it.
+
+One guess was that such a write sets the MBC1 mode bit by accident. In
+simulation the mode bit set gives bank 3 where `$23` should be, which is
+not what the console shows (`$21`), so that is not it.
+
