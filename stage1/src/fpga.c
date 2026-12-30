@@ -8,6 +8,10 @@
 #include "hw.h"
 #include "fpga.h"
 
+#ifdef GBP_DEBUG
+uint16_t sd_polls;              /* busy polls of the last sd_read */
+#endif
+
 static void unlock(void)
 {
     REG(0x7F00) = 0xE1;
@@ -56,6 +60,9 @@ void sd_read(uint32_t lba, uint8_t *dst)
         }
     if (shown)
         sd_wait_notice(0);
+#ifdef GBP_DEBUG
+    sd_polls = n;
+#endif
     fpga_set(FPGA_SD_MAP, 1);
     memcpy(dst, (const void *)WINDOW, 512);
     fpga_set(FPGA_SD_MAP, 0);

@@ -13,5 +13,6 @@ void print_center(uint8_t row, const char *s);
 void clear_row(uint8_t row);
 void wait_frames(uint8_t n);
 void wordmark_paint(uint8_t frames_per_step);
+uint8_t video_cgb(void);            /* GBP_DEBUG: 1 when VBK takes a write (CGB mode) */
 
 #endif

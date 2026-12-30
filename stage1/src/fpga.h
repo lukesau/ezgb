@@ -15,6 +15,7 @@ void psram_unmap(void);
 uint8_t buttons(void);
 void wait_release(void);
 uint8_t fw_version(void);
+extern uint16_t sd_polls;           /* GBP_DEBUG */
 /* main.c: called with 1 when an SD read has been busy for ~2 s (no card,
  * or one not answering), with 0 once that read completes */
 void sd_wait_notice(uint8_t waiting);

@@ -28,6 +28,7 @@
 #define MARK_TILE (ICON_TILE + ICON_W * ICON_H)
 
 extern const uint8_t font8[];
+#ifndef GBP_DEBUG
 extern const uint8_t icon_tiles[];                        /* packed */
 extern const uint8_t wordmark_tiles[];                    /* packed */
 extern const uint8_t wordmark_stages;
@@ -69,6 +70,8 @@ static uint8_t theme(uint8_t *pal)
     return t;
 }
 
+#endif
+
 static uint8_t cgb;
 
 static void vram_fill(uint16_t dst, uint8_t value, uint16_t n)
@@ -76,6 +79,16 @@ static void vram_fill(uint16_t dst, uint8_t value, uint16_t n)
     memset((void *)dst, value, n);
 }
 
+#ifdef GBP_DEBUG
+/* the debug build (gbp.c) has text only, in grays, and reads nothing from
+ * the cart before the screen is up */
+static const uint16_t palettes[4] = {0x7FFF, 0x56B5, 0x294A, 0x0000};
+
+uint8_t video_cgb(void)
+{
+    return cgb;
+}
+#else
 /* Tile data packed by stage1/tools/packbits.py: a control byte c, then c
  * literal bytes (c < $80) or the next byte c - $7D times; 0 ends. LCD off. */
 static void unpack(uint8_t *dst, const uint8_t *src)
@@ -117,12 +130,19 @@ static void wordmark_map_draw(uint8_t attrs)
             p[x] = attrs ? 2 : MARK_TILE + *m;
 }
 
+#endif
+
 void video_init(void)
 {
     const uint8_t *src = font8;
     uint8_t *dst = (uint8_t *)(0x8000 + 0x20 * 16);
+#ifdef GBP_DEBUG
+    const uint8_t *pal = (const uint8_t *)palettes;
+    uint8_t i, t = 0;
+#else
     uint8_t pal[sizeof palettes];
     uint8_t i, t = theme(pal);
+#endif
     uint16_t n;
 
     /* the boot ROM leaves the LCD on: off at vblank */
@@ -143,10 +163,12 @@ void video_init(void)
         *dst++ = *src;
         *dst++ = *src++;
     }
+#ifndef GBP_DEBUG
     unpack((uint8_t *)(0x8000 + ICON_TILE * 16), icon_tiles);
     icon_map(ICON_TILE);
     unpack((uint8_t *)(0x8000 + MARK_TILE * 16), wordmark_tiles);
     wordmark_map_draw(0);
+#endif
 
 #ifndef FORCE_DMG                       /* compatibility mode ignores all this */
     rVBK = 0;
@@ -154,11 +176,13 @@ void video_init(void)
     if (cgb) {
         rVBK = 1;
         vram_fill(0x9800, 0, 0x800);
+#ifndef GBP_DEBUG
         icon_map(0);
         wordmark_map_draw(1);
+#endif
         rVBK = 0;
         rBCPS = 0x80;
-        for (i = 0; i < sizeof pal; i++)
+        for (i = 0; i < sizeof palettes; i++)
             rBCPD = pal[i];
     }
 #endif
@@ -173,6 +197,7 @@ static void put(uint8_t *p, uint8_t c)
     *p = c;
 }
 
+#ifndef GBP_DEBUG
 /* LCD on: the Jr. painted on over the letters, a run of tile columns of the
  * whole mark per step (mkwordmark.py --stages) */
 void wordmark_paint(uint8_t frames_per_step)
@@ -187,6 +212,7 @@ void wordmark_paint(uint8_t frames_per_step)
         wait_frames(frames_per_step);
     }
 }
+#endif
 
 void clear_row(uint8_t row)
 {
