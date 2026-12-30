@@ -226,3 +226,22 @@ once. A pass takes about two seconds. In SameBoy every count is 0, and the
 build made to fail (the save RAM turned off on one turn of each row) lists
 `01` in every row.
 
+On an FW5 cart with the FW7 mod it runs with every count 0 on our consoles
+(2026-12-30).
+
+2026-12-30, the `CPU CGB`, the same firmware, 10 passes: every row `FF` in
+both speeds, `CRASH` `00`. The list is eight turns in a row of row `2` in
+double speed, `033D` down to `0336`, all `EXPD 0023 READ 00AF`: with the
+upper register at 1 the byte read at `$4080` was `AF`. The first pass was
+clean up to there.
+
+`AF` is not a bank number, and no bank of this ROM has `AF` at that place,
+so this is not another bank of the game answering. It came back the same on
+eight turns, and before each of them all four registers had been written
+again. So whatever is wrong is not in the four MBC1 registers: writing them
+does not put it right. What is left is the cart's other state, or the game
+itself in the cart's memory no longer being what was loaded. That would
+also fit the earlier results: a wrong byte that stays wrong until the game
+is loaded again, a crash at the same point of every pass, and wrong values
+that are no bank's number.
+
