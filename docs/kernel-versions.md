@@ -241,8 +241,9 @@ FW5 packages on the download page:
    damaged image passes the check and the cart boots a broken bootloader.
    That is the one outcome an updater can't undo: it takes an SPI programmer
    or JTAG ([setup.md](../stage0/docs/setup.md)). It applies
-   to every Jr firmware update, FW4's included, stock or modded. Fresh
-   batteries and a cart nothing can bump are what keep it rare.
+   to every Jr firmware update, FW4's included, stock or modded. The
+   console's wall adapter or fresh batteries, and a cart nothing can bump,
+   are what keep it rare.
 2. **Slow SD cards on FW5.** Some slow or old cards that work on FW4 stop on
    FW5 at "Micro SD initial error" (or the insert-card prompt of the firmware
    mod). Nothing on the cart is damaged. Put the kernel and `Update_FW4.gb`

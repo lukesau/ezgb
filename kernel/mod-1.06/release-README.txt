@@ -76,8 +76,9 @@ two images and never the first, so a write that is cut short leaves the
 cart starting from the first, and the updater can be run again. What that
 does not cover is an image that is written whole and starts, but cannot
 read the card: then no updater can be started, and the cart needs a flash
-programmer. Run it on full batteries, with a card the cart reads without
-trouble, and do not switch off until it says it is done.
+programmer. Run it on the console's wall adapter if you have one, or on
+full batteries, with a card the cart reads without trouble, and do not
+switch off until it says it is done.
 
 To go back, run EZ Flash's updater for the firmware you had.
 

@@ -255,7 +255,7 @@ like a game, press A, and wait until it stops. Then power-cycle.
   or JTAG ([hardware-board.md](../../docs/hardware-board.md#the-jtag-header)).
 - **A write can go bad** through the load from the SD card or through
   power, since the updater writes its payload from RAM without checking
-  it. Use a good card and fresh batteries.
+  it. Use a good card, and the console's wall adapter or fresh batteries.
 - **An FW5 that stops at `Micro SD initial error` with a slow card is not
   a failed update.** Put the kernel and `Update_FW4.gb` on a good card and
   flash FW4 to use the slow card again.
