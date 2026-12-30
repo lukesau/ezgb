@@ -287,6 +287,28 @@ SetSpeed:
 
 ; An error: hAddr, hExp and hGot are set. Counts it from the work RAM
 ; stack, comes back to the save RAM one and goes on at \1. Keeps bc, de.
+; The upper bank register to 1 and back to 0, with the low bank at 3. The
+; MBC5 build (the control) has one bank register, so it writes the whole
+; bank number there instead: $23 and 3.
+MACRO UPPER1
+IF DEF(MBC5)
+    ld a, $23
+    ld [$2100], a
+ELSE
+    ld a, 1
+    ld [$4100], a
+ENDC
+ENDM
+MACRO UPPER0
+IF DEF(MBC5)
+    ld a, 3
+    ld [$2100], a
+ELSE
+    ld a, 0
+    ld [$4100], a
+ENDC
+ENDM
+
 MACRO REC
     di
     ld hl, sp + 0
@@ -374,7 +396,12 @@ TestBank:
     rlca
     rlca
     and 1
+IF DEF(MBC5)
+    ld a, c
+    ld [$2100], a
+ELSE
     ld [$4100], a
+ENDC
     call FARSUB
     KEEP
     xor a
@@ -447,12 +474,10 @@ MACRO HILOOP
     ld d, a
     ld e, c
     push af
-    ld a, 1
-    ld [$4100], a
+    UPPER1
     call \2
     KEEP
-    ld a, 0
-    ld [$4100], a
+    UPPER0
     pop af
     ld a, [BANKID]      ; bank 3 again
     ldh [hT4], a
@@ -574,8 +599,8 @@ TestRead:
     ldh [hCnt + 1], a
     ld a, 3
     ld [$2100], a
-.l  ld a, 1
-    ld [$4100], a
+.l
+    UPPER1
     RD4
 IF DEF(FAULT)
     ldh a, [hCnt]
@@ -596,8 +621,8 @@ ENDC
     ld a, c
     ldh [hAddr + 1], a
     REC .r1
-.r1 ld a, 0
-    ld [$4100], a
+.r1
+    UPPER0
     RD4
     ld c, 3
     CMP4
@@ -873,7 +898,11 @@ Hex1:
     inc de
     ret
 
+IF DEF(MBC5)
+TxtTitle: db "MBC5 CONTROL 1.2    "
+ELSE
 TxtTitle: db "MBC1 TEST 1.2       "
+ENDC
 TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "

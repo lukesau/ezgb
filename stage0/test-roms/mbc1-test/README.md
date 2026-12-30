@@ -166,3 +166,12 @@ Two of the listed reads are not another bank's number at all: `44` for
 always a whole bank. The three results differ too much from each other to
 say more, and the question 1.2 was built for is not answered.
 
+## The MBC5 control
+
+`make` also builds `mbc5control.gb`: the same test with an MBC5 header.
+Where the MBC1 build writes 1 and 0 to the upper bank register, it writes
+the whole bank number, `$23` and 3, to the one bank register at `$2100`;
+everything else is the same code at the same addresses. It is there to
+tell whether what fails on the `CPU CGB` is the MBC1 mode or this pattern
+of reads. In SameBoy every count is 0.
+
