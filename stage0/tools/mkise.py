@@ -56,9 +56,12 @@ ap.add_argument("--we-delay", type=int, help="FW7: start the Game Boy's save RAM
 ap.add_argument("--wr-meas", action="store_true", help="FW7, a measurement: time the Game Boy's save RAM writes (stage0/fw7/wr_meas.v)")
 ap.add_argument("--d-drive", type=int, help="a test: drive the Game Boy's data bus (P3 P9 P10 P12 P13 P15 P16 P19) at this many mA, not the stock 4")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
+ap.add_argument("--load-wait", action="store_true", help="FW7: the filler waits until a loaded word is written (sd_mem_path.v, sd_fifo_filler.v LOAD_WAIT)")
 args = ap.parse_args()
 if args.page_hold and args.fw != "fw6":
     ap.error("--page-hold is for FW6")
+if args.load_wait and args.fw != "fw7":
+    ap.error("--load-wait is for FW7")
 
 FW = {"fw4": ("stage0/fw4/rtl/fw4_top.v", ["stage0/fw4/rtl"], "stage0/fw4/blocks"),
       "fw5-0918": ("stage0/fw5-0918/fw5_top.v", ["stage0/fw5-0918", "stage0/fw4/rtl"], "fpga/fw5-nx/edge/blk"),
@@ -127,6 +130,16 @@ if args.page_hold:
         kept[i] = kept[i].replace(f"u_{mod} (", f"u_{mod} (.{port}(page_hold_done), ", 1)
     i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
     kept.insert(i, "wire page_hold_done;")
+if args.load_wait:
+    i, = [i for i, l in enumerate(kept) if l.startswith("sd_mem_path u_sd_mem_path (")]
+    j, = [j for j, l in enumerate(kept) if l.startswith("sd_fifo_filler u_sd_fifo_filler (")]
+    def conn(port):
+        m = re.search(rf"\.{port}\((\{{[^{{}}]*\}}|[^()]*)\)", kept[i])
+        return f".{port}({m[1]})"
+    kept[j] = kept[j].replace("u_sd_fifo_filler (", f"u_sd_fifo_filler ({conn('load_busy_2x')}, {conn('done')}, {conn('cnt')}, .wbm_ack_i(load_wait_ack), ", 1)
+    kept[i] = kept[i].replace("u_sd_mem_path (", "u_sd_mem_path (.wbm_ack_i(load_wait_ack), ", 1)
+    i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
+    kept.insert(i, "wire load_wait_ack;")
 if args.we_hold:
     for mod in ("sd_mem_path", "psram_ctrl"):
         i, = [i for i, l in enumerate(kept) if l.startswith(f"{mod} u_{mod} (")]
@@ -272,6 +285,8 @@ if place:
     up = repo / "stage0" / "ise" / f"{args.fw}.unplace"
     if up.exists():
         unplace = {l.split("#")[0].strip() for l in open(up)} - {""}
+    if args.load_wait:      # the write request's two registers are not in that build
+        unplace |= {"u_logic/u_sd_mem_path/we_q", "u_logic/u_sd_mem_path/we_qq"}
     ucf.append("\n# stock flip-flop placement (--place)")
     for inst, cell in place:
         if inst in unplace:
@@ -300,6 +315,10 @@ for n in block_names:
 if args.page_hold:
     f = args.out / "psram_ctrl.v"
     f.write_text("`define PAGE_HOLD\n" + f.read_text())
+if args.load_wait:
+    for n in ("sd_mem_path.v", "sd_fifo_filler.v"):
+        f = args.out / n
+        f.write_text("`define LOAD_WAIT\n" + f.read_text())
 if args.we_hold:
     for n in ("psram_ctrl.v", "sd_mem_path.v"):
         f = args.out / n

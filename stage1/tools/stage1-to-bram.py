@@ -27,8 +27,8 @@ LAYOUTS = {
 BYTES = {
     "fw6": ["D0X3Y29", "D0X3Y21", "D0X19Y25", "D0X3Y5", "D0X19Y21",
             "D0X3Y9", "D0X19Y29", "D0X3Y17", "D0X3Y25"],
-    "fw7": ["D0X3Y13", "D0X3Y21", "D0X3Y1", "D0X3Y25", "D0X3Y9",
-            "D0X3Y17", "D0X3Y5", "D0X3Y29", "D0X19Y17"],
+    "fw7": ["D0X3Y9", "D0X3Y17", "D0X3Y1", "D0X3Y29", "D0X3Y13",
+            "D0X3Y25", "D0X3Y5", "D0X3Y21", "D0X19Y13"],
 }
 
 

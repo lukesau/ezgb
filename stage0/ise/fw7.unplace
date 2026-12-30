@@ -7,3 +7,6 @@ u_logic/u_picoblaze_ports/rd_q
 u_logic/u_picoblaze/port_id_6
 u_logic/u_pb_periph/rtc_set_s2
 u_logic/u_picoblaze/output_store
+u_logic/u_gb_bus/int_data_q
+u_logic/u_picoblaze_ports/wr_q
+u_logic/u_picoblaze/carry

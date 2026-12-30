@@ -50,13 +50,17 @@ fw6)      stock_updater=; exp=fw6-1130
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
           # our fix for FW6's ROM load fault, in the logic (stage0/docs/fw6.md)
           [ "$patches" = 0 ] || hold=--page-hold ;;
-# FW7: FW6's programs and stage1 at other tiles; its loader has EZ Flash's fix
-fw7)      stock_updater=$repo/tools/ezflashjr/official/2026-12-16_FW7/Update_FW7_20261216.gb; exp=fw7
+# FW7 (the release of 2026-12-25): FW6's programs and stage1 at other tiles.
+# Its loader loses a word when a run crosses a page, so the mod builds the
+# loader EZ Flash sent on 2026-12-16 instead (LOAD_WAIT, stage0/docs/fw7.md)
+fw7)      stock_updater=$repo/tools/ezflashjr/official/2026-12-25_FW7_K1.07e/Update_FW7_20261225.gb; exp=fw7-1225
           layout="--layout fw7"; decomp=fw5; blocks=
-          bank2=D0X19Y29; bank2_psm=fw6/picoblaze/bank2.psm; bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
-          bank1=D0X19Y25; bank1_psm=fw6/picoblaze/bank1.psm
+          bank2=D0X19Y5; bank2_psm=fw6/picoblaze/bank2.psm; bank2_def="--define TBL_READ=226 --define FLASH_UPDATE=22E"
+          bank1=D0X19Y9; bank1_psm=fw6/picoblaze/bank1.psm
           bank1_patch=$repo/stage0/sd-recover-fw5-0918.psm
-          bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377" ;;
+          bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
+          # the logic differs from stock's by the loader, so the proof against stock is for PATCHES=0
+          [ "$patches" = 0 ] || { hold=--load-wait; prove=0; } ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
 esac
 db=${S3DB:-$repo/fpga/db/spartan3.zstd}
