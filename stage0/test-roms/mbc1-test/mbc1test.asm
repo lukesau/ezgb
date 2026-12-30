@@ -27,10 +27,10 @@ DEF NREC EQU 8
 DEF NKIND EQU 6
 DEF NTEST EQU 5
 ; the kinds of error, the rows of wCnt; all but the last are the tests
-DEF K_BANK EQU 0
-DEF K_HI EQU 1
-DEF K_INT EQU 2
-DEF K_WRAM EQU 3
+DEF K_READ EQU 0
+DEF K_BANK EQU 1
+DEF K_HI EQU 2
+DEF K_INT EQU 3
 DEF K_PLAIN EQU 4
 DEF K_CRASH EQU 5
 ; what was wrong, the high byte of ADDR; the low byte is the bank
@@ -40,6 +40,8 @@ DEF E_PUSH EQU 3            ; a push and pop in the bank did not match
 DEF E_REGS EQU 4            ; the registers kept on the stack came back wrong
 DEF E_COUNT EQU 5           ; the count kept in save RAM is off
 DEF E_BACK EQU 6            ; with the upper bank 0 again, the low bank's byte
+DEF E_RD1 EQU 7             ; four reads with the upper bank 1: EXPD and READ hold them
+DEF E_RD0 EQU 8             ; four reads with the upper bank 0 again
 DEF FARSUB EQU $4000           ; the routine, the same place in every bank
 DEF FARSUB2 EQU $4060          ; the short routine: no stack, no save RAM
 DEF BANKID EQU $4080        ; the bank's number, in every bank
@@ -201,13 +203,13 @@ NextTest:
     ld [$4100], a
     ldh a, [hTest]
     or a
+    jp z, TestRead
+    dec a
     jp z, TestBank
     dec a
     jp z, TestHi
     dec a
     jp z, TestInt
-    dec a
-    jp z, TestWram
     jp TestPlain
 
 ; Where a test ends, and where Crash comes back to.
@@ -534,15 +536,87 @@ ENDC
     ld b, a
     BAD E_COUNT, b, hT1, AfterTest
 
-; The HI test with the stack in work RAM: the routine still counts in save
-; RAM, but no push or call writes there.
-TestWram:
+; Four reads of the bank's number in a row, from bank 0's code, with nothing
+; between them and the upper bank write: first with the upper register 1,
+; then with it 0 again. $2000 turns. All four reads of a wrong turn are kept,
+; in EXPD and READ, so the list shows whether the first read differs from
+; the ones after it.
+MACRO RD4
+    ld a, [BANKID]
+    ldh [hExp], a
+    ld a, [BANKID]
+    ldh [hExp + 1], a
+    ld a, [BANKID]
+    ldh [hGot], a
+    ld a, [BANKID]
+    ldh [hGot + 1], a
+ENDM
+; z if all four are c
+MACRO CMP4
+    ldh a, [hExp]
+    cp c
+    jr nz, .n\@
+    ldh a, [hExp + 1]
+    cp c
+    jr nz, .n\@
+    ldh a, [hGot]
+    cp c
+    jr nz, .n\@
+    ldh a, [hGot + 1]
+    cp c
+.n\@
+ENDM
+TestRead:
     ld sp, WSTACK2
-    HILOOP $20, FARSUB
+    xor a
+    ldh [hCnt], a
+    ld a, $20
+    ldh [hCnt + 1], a
+    ld a, 3
+    ld [$2100], a
+.l  ld a, 1
+    ld [$4100], a
+    RD4
+IF DEF(FAULT)
+    ldh a, [hCnt]
+    cp $77
+    jr nz, .nf
+    ldh a, [hCnt + 1]
+    cp $03
+    jr nz, .nf
+    ld a, $21
+    ldh [hExp], a
+.nf
+ENDC
+    ld c, $23
+    CMP4
+    jr z, .r1
+    ld a, E_RD1
+    ldh [hAddr], a
+    ld a, c
+    ldh [hAddr + 1], a
+    REC .r1
+.r1 ld a, 0
+    ld [$4100], a
+    RD4
+    ld c, 3
+    CMP4
+    jr z, .r2
+    ld a, E_RD0
+    ldh [hAddr], a
+    ld a, c
+    ldh [hAddr + 1], a
+    REC .r2
+.r2 ld hl, hCnt
+    dec [hl]
+    jp nz, .l
+    inc hl
+    dec [hl]
+    jp nz, .l
     jp AfterTest
 
-; The same with the short routine, which reads its bank's number and comes
-; back: between the upper bank write and the read nothing is written to the
+; The HI test with the stack in work RAM and a short routine, which reads
+; its bank's number and comes back: between the upper bank write and the read nothing is written to the
 ; cart but the return address, and that goes to work RAM.
 TestPlain:
     ld sp, WSTACK2
@@ -799,12 +873,12 @@ Hex1:
     inc de
     ret
 
-TxtTitle: db "MBC1 TEST 1.1       "
+TxtTitle: db "MBC1 TEST 1.2       "
 TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
-Labels:   db "BANK  ", "HI    ", "INT   ", "WRAM  ", "PLAIN ", "CRASH "
-Kinds:    db "BHIWPX"
+Labels:   db "READ  ", "BANK  ", "HI    ", "INT   ", "PLAIN ", "CRASH "
+Kinds:    db "RBHIPX"
 Colors:   db $FF, $7F, $FF, $7F, $00, $00, $00, $00
 
 Font:

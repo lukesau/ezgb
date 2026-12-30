@@ -33,11 +33,11 @@ the stack in work RAM, in single speed
 
 | Row | Test |
 |---|---|
+| `READ` | 8,192 turns with no call at all: the upper register is set to 1 and the bank's number read four times in a row, then set to 0 and read four times again (since 1.2) |
 | `BANK` | 4,096 calls, every bank in turn: the low bank register and then the upper one are written, the routine called, and both put back |
 | `HI` | 8,192 calls the way the game's `rst $00` makes them: the low bank stays 3, the upper register is set to 1 for the call and to 0 after it. Bank `$23` has to answer, and bank 3 has to be there again afterwards |
 | `INT` | 4,096 of the `HI` calls with the timer interrupt every 116 cycles. The handler counts in save RAM and in high RAM, and the counts are compared |
-| `WRAM` | the `HI` test with the stack in work RAM: the routine still counts in save RAM, but no push or call writes there (since 1.1) |
-| `PLAIN` | the same with a short routine that reads its bank's number and comes back: between the upper bank write and the read nothing is written to the cart (since 1.1) |
+| `PLAIN` | the `HI` test with the stack in work RAM and a short routine that reads its bank's number and comes back: between the upper bank write and the read nothing is written to the cart (since 1.1) |
 | `CRASH` | jumps to nowhere: an unused byte of the ROM is `$FF`, which is a call to `$0038`, and that counts one against the test that was running and goes on with the next |
 
 Each count stops at `FF`. The first eight errors are listed:
@@ -59,6 +59,8 @@ low byte of `ADDR` is the bank and the high byte says what was wrong:
 | `04` | the registers kept on the stack came back wrong |
 | `05` | the count kept in save RAM is off (for `INT`: high RAM count and save RAM count) |
 | `06` | with the upper register 0 again, the byte read was not bank 3's |
+| `07` | `READ`, upper register 1: `EXPD` and `READ` are the four reads in order, which should all be `23` |
+| `08` | `READ`, upper register 0 again: the four reads, which should all be `03` |
 
 Then the value expected and the value read. For a crash `ADDR` is the
 test's number.
@@ -133,3 +135,9 @@ console, the address leaving 0 to 230 ns after `/WR` rises in 7 ns steps,
 13 clock phases, with and without A12 and A14 wrong for 25 ns after `/WR`
 falls, 28,392 reads. So it is not a fault of the logic on a clean bus.
 
+Version 1.2 has the `READ` row, run first so its errors are the ones
+listed, and drops `WRAM`, which said nothing `PLAIN` did not. A line like
+`R 1 0723 2123 2323` is a first read from bank `$21` and three from `$23`:
+the page was not there yet for the first access. Four equal wrong reads
+mean the wrong page stays. In SameBoy every count is 0, and the build made
+to fail lists that line.
