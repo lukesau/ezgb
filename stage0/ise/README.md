@@ -65,16 +65,20 @@ equivalent to the build of 2026-11-30 with that one clock enable gated.
 `PATCHES=0` leaves it out. The FW6 mod has a version of its own,
 `stage1/VERSION.fw6`.
 
-FW7 ([../fw7](../fw7/README.md)) is the same again, proven against the
-bitstream in EZ Flash's updater:
+FW7 ([../fw7](../fw7/README.md)) is the same again, the release of
+2026-12-25:
 
 ```bash
 make stage0-fw7 BUILD_HOST=<build host>   # Update-fw7-ise.gb, labeled To FW7-MOD 1.0
+PATCHES=0 STAGE1=stock BUILD_HOST=<build host> stage0/tools/build-stage0.sh fw7   # the release as it is, proven
 ```
 
-Six of its 2,316 flip-flops are left to ISE, the constraints are FW6's, and
-timing is met with the placer's default. Its loader has EZ Flash's fix
-([fw7.md](../docs/fw7.md#the-rom-load)), so there is no change of ours in the logic.
+Nine of its 2,316 flip-flops are left to ISE, the constraints are FW6's, and
+timing is met with the placer's default. The mod is built with the loader
+of EZ Flash's build of 2026-12-16 (`mkise.py --load-wait`,
+[fw7.md](../docs/fw7.md#the-fw7-mod)), which differs from the release, so
+only the build without it is proven against the bitstream in EZ Flash's
+updater.
 Its version is in `stage1/VERSION.fw7`.
 
 ## What it takes
