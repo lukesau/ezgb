@@ -52,6 +52,7 @@ exported from them, live in the ignored `fpga/` folder.
 | [fw6.md](docs/fw6.md) | FW5-0918 against FW6 |
 | [fw7.md](docs/fw7.md) | FW6 against FW7 |
 | [updater.md](docs/updater.md) | how the stock updater writes the flash |
+| [cpu-cgb-bus-timing.md](docs/cpu-cgb-bus-timing.md) | write timing on the cartridge bus of three consoles, and what the first Game Boy Color CPU does differently |
 | [flash-dump.md](docs/flash-dump.md), [sd-recovery.md](docs/sd-recovery.md) | two of our PicoBlaze patches |
 | [toolchain.md](docs/toolchain.md) | reference for prjcombine, the `s3*` tools and ISE |
 
