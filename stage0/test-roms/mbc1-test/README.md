@@ -101,3 +101,35 @@ bank bits were still 3. If `PLAIN` fails, the upper bank write is enough.
 If only `HI` and `INT` fail, it takes writes to the save RAM between the
 bank write and the read, and `WRAM` says whether the count is enough or it
 takes the stack.
+
+2026-12-30, version 1.1, the same console and firmware, 10 passes:
+
+| Row | `1X` | `2X` |
+|---|---|---|
+| `BANK` | `00` | `00` |
+| `HI` | `FF` | `FF` |
+| `INT` | `FF` | `FF` |
+| `WRAM` | `FF` | `FF` |
+| `PLAIN` | `FF` | `FF` |
+| `CRASH` | `0A` | `0A` |
+
+The eight errors listed are all `H 2 0623 0003 0001`: with the upper
+register 0 again, bank 1 answered where bank 3 should, and the call before
+it had bank `$23` right. `PLAIN` fails, so the save RAM has no part in it:
+the upper bank write alone is enough. `BANK`, which writes the low
+register before every upper one, is clean this time.
+
+Put next to the first result (bank `$21` for `$23` during the call, bank 3
+right afterwards), the wrong bit is the same one both times, bit 1 of the
+bank, and it is wrong in one of the two states of the upper register and
+right in the other. The low bank register is written once per test and
+nothing in the logic lets a `$4000-$5FFF` write change it, so this does not
+look like the register. Bit 1 of the bank is bit 0 of the memory page, the
+last bit sent to the 74HC595.
+
+In simulation (the FW7 mod netlist, no delays) the `PLAIN` sequence reads
+the right bank every time: both speeds with the times measured on this
+console, the address leaving 0 to 230 ns after `/WR` rises in 7 ns steps,
+13 clock phases, with and without A12 and A14 wrong for 25 ns after `/WR`
+falls, 28,392 reads. So it is not a fault of the logic on a clean bus.
+
