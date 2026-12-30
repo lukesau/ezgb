@@ -91,7 +91,7 @@ UINT8 pick_rom;				/* the list is up for GAME: to take a game from (sdlist.c) */
 UINT8 tab_to_sd;				/* START on the SET tab: the SD tab is next, not HELP */
 UINT8 cfg_can_jump;			/* this console can start a game without the boot ROM */
 UINT8 fw_mod[2];			/* the firmware mod's version, 0, 0 for none given */
-UINT8 fw_bad_load;			/* FW6 that may lose bytes of a ROM (fw_detect) */
+UINT8 fw_bad_load;			/* a ROM load's longest run in sectors on a firmware that may lose bytes, else 0 (fw_detect) */
 UINT8 custom_ok;			/* COLORS= gave the custom theme its colors */
 static UINT8 custom_ramp[8];
 static UINT8 live_ramp[8];		/* the colors on screen (theme_apply) */
@@ -1085,7 +1085,16 @@ static void fw_detect(UINT8 ours)
 	hw_set_page(A000Address_read_FPGA_ver);
 	v = HW_WINDOW_REG;
 	hw_set_page(A000Address_TF);
-	fw_bad_load = ((v == 6U) && !fw_mod[0]) ? 1U : 0U;
+	/* the longest run of a ROM load, in sectors (0: any). FW6 may lose bytes
+	   at the end of a run of more than 32 sectors; the FW7 release of
+	   2026-12-25 loses a word when a run crosses a 32 KB page, which one of
+	   64 sectors or fewer never does. A firmware mod has neither fault. */
+	fw_bad_load = 0U;
+	if(!fw_mod[0])
+	{
+		if(v == 6U) fw_bad_load = 32U;
+		else if(v == 7U) fw_bad_load = 64U;
+	}
 }
 
 static void console_detect(void)

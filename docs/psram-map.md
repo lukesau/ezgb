@@ -90,7 +90,8 @@ all but the version, which only the 1.06 mod reads:
   and clear it when the update starts. The 1.06 mod kernel from 1.3 on
   (`fw_detect`, [ezcfg.c](../kernel/mod-1.06/source/ezcfg.c)) shows it on
   the HELP tab and limits its load runs on an FW6 without one
-  ([fw6.md](../stage0/docs/fw6.md#the-rom-load)). FW6 mod 1.0 and 1.1 and
+  ([fw6.md](../stage0/docs/fw6.md#the-rom-load)), and from 2026-12-30 on an
+  FW7 without one ([fw7.md](../stage0/docs/fw7.md#runs-that-cross-a-page)). FW6 mod 1.0 and 1.1 and
   the FW4 and FW5 mods up to 2.1 don't write it.
 
 ## The save backup

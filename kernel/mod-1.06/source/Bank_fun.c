@@ -1518,7 +1518,7 @@ UINT32 Check_game_save_FAT(TCHAR *pfilename)__banked
 			   at most 32 on a FW6 that may lose bytes of a 32 KB run
 			   (ezcfg.c fw_detect). 32 never gets to the end of a memory
 			   page. */
-			FAT_table_P[0x1F8/4] = (fw_bad_load && ((&EZcardFs)->csize > 32U)) ? 32U : (&EZcardFs)->csize;
+			FAT_table_P[0x1F8/4] = (fw_bad_load && ((&EZcardFs)->csize > fw_bad_load)) ? fw_bad_load : (&EZcardFs)->csize;
 	return 0;
 
 fat_fail:
