@@ -195,3 +195,34 @@ One guess was that such a write sets the MBC1 mode bit by accident. In
 simulation the mode bit set gives bank 3 where `$23` should be, which is
 not what the console shows (`$21`), so that is not it.
 
+## The register test
+
+`make` also builds `regtest.gb` (`make fault`: `regtest-fault.gb`), an MBC1
+game from the same source. It asks which write disturbs which register.
+The four registers are set to known values (save RAM on, low bank 3, upper
+bank 0, mode 0), one kind of write is made 16 times, and then the others
+are looked at. 256 turns a row, in both speeds, with the stack in work
+RAM:
+
+| Row | The 16 writes |
+|---|---|
+| `W0000` | `$0A` to `$0000`, the value the RAM enable has |
+| `W2100` | 3 to `$2100`, the value the low bank has |
+| `W4100` | 0 to `$4100`, the value the upper bank has |
+| `W41 T` | 1 and 0 to `$4100`, eight times |
+| `WA900` | save RAM bytes at `$A900`, each write changing its byte |
+
+The list has the row's letter (`0` `2` `4` `T` `A`), the column, and in
+`ADDR` what was found wrong and the turn:
+
+| | |
+|---|---|
+| `01` | the save RAM no longer reads back `5A`: it was turned off, or the byte changed |
+| `02` | the low bank is no longer 3: `READ` is the bank that answered |
+| `03` | with the upper register at 1 the bank is not `$23`: `READ` is the bank that answered (`03` would be the mode bit set, or the upper write not taken) |
+
+After an error the registers are set again, so one disturbance counts
+once. A pass takes about two seconds. In SameBoy every count is 0, and the
+build made to fail (the save RAM turned off on one turn of each row) lists
+`01` in every row.
+

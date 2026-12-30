@@ -2,13 +2,14 @@
 #
 #   make            mbc1test.gb
 #                   mbc5control.gb, the same test as an MBC5 game
-#   make fault      mbc1test-fault.gb, built to fail
+#                   regtest.gb, the register test
+#   make fault      mbc1test-fault.gb and regtest-fault.gb, built to fail
 #   make clean
 
 FONT := ../../../stage1/font/font8.txt
 
-all: mbc1test.gb mbc5control.gb
-fault: mbc1test-fault.gb
+all: mbc1test.gb mbc5control.gb regtest.gb
+fault: mbc1test-fault.gb regtest-fault.gb
 
 font.inc: $(FONT) ../page-switch/mkfont.py
 	python3 ../page-switch/mkfont.py $(FONT) $@
@@ -22,6 +23,16 @@ mbc5control.gb: mbc1test.asm font.inc
 	rgbasm -D MBC5 -o mbc5control.o mbc1test.asm
 	rgblink -p 0xFF -o $@ mbc5control.o
 	rgbfix -v -c -m 0x1B -r 2 -p 0xFF -t MBC5CTRL $@
+
+regtest.gb: mbc1test.asm font.inc
+	rgbasm -D REGTEST -o regtest.o mbc1test.asm
+	rgblink -p 0xFF -o $@ regtest.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t REGTEST $@
+
+regtest-fault.gb: mbc1test.asm font.inc
+	rgbasm -D REGTEST -D FAULT -o regtest-fault.o mbc1test.asm
+	rgblink -p 0xFF -o $@ regtest-fault.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t REGTEST $@
 
 mbc1test-fault.gb: mbc1test.asm font.inc
 	rgbasm -D FAULT -o mbc1test-fault.o mbc1test.asm

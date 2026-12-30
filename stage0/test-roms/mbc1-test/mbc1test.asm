@@ -201,6 +201,9 @@ NextTest:
     ld [$2100], a
     xor a
     ld [$4100], a
+IF DEF(REGTEST)
+    jp TestReg
+ENDC
     ldh a, [hTest]
     or a
     jp z, TestRead
@@ -648,6 +651,115 @@ TestPlain:
     HILOOP $20, FARSUB2
     jp AfterTest
 
+IF DEF(REGTEST)
+; The register test (regtest.gb): which write disturbs which register. The
+; four registers are set to known values, one kind of write is made 16
+; times, and then the others are looked at: is the save RAM still on, is
+; the low bank still 3, does the upper register still bring bank $23. 256
+; turns a row. The stack is in work RAM. After an error the registers are
+; set again, so one error is counted once.
+RegSetup:
+    ld a, $0A
+    ld [$0000], a
+    ld a, 3
+    ld [$2100], a
+    xor a
+    ld [$4100], a
+    ld [$6100], a
+    ld a, $5A
+    ld [sVar], a
+    ret
+
+TestReg:
+    ld sp, WSTACK2
+    call RegSetup
+    xor a
+    ldh [hCnt], a
+.l  ldh a, [hTest]
+    or a
+    jr z, .b0
+    dec a
+    jr z, .b2
+    dec a
+    jr z, .b4
+    dec a
+    jr z, .bt
+    ld b, 16                ; row A: save RAM writes that change the byte
+    ld hl, $A900
+.wa ld a, [hl]
+    cpl
+    ld [hli], a
+    dec b
+    jr nz, .wa
+    jr .probe
+.b0 ld b, 16                ; row 0: the RAM enable, the value it has
+    ld a, $0A
+.w0 ld [$0000], a
+    dec b
+    jr nz, .w0
+    jr .probe
+.b2 ld b, 16                ; row 2: the low bank, the value it has
+    ld a, 3
+.w2 ld [$2100], a
+    dec b
+    jr nz, .w2
+    jr .probe
+.b4 ld b, 16                ; row 4: the upper bank, the value it has
+    xor a
+.w4 ld [$4100], a
+    dec b
+    jr nz, .w4
+    jr .probe
+.bt ld b, 8                 ; row T: the upper bank to 1 and back
+.wt ld a, 1
+    ld [$4100], a
+    xor a
+    ld [$4100], a
+    dec b
+    jr nz, .wt
+.probe
+IF DEF(FAULT)
+    ldh a, [hCnt]
+    cp $77
+    jr nz, .nf
+    xor a
+    ld [$0000], a
+.nf
+ENDC
+    ldh a, [hCnt]
+    ld c, a
+    ld a, [sVar]            ; 01: the save RAM is on
+    ldh [hT1], a
+    cp $5A
+    jr z, .p2
+    BAD 1, $5A, hT1, .p2r
+.p2r
+    call RegSetup
+.p2 ld a, [BANKID]          ; 02: the low bank is 3
+    ldh [hT1], a
+    cp 3
+    jr z, .p3
+    BAD 2, 3, hT1, .p3r
+.p3r
+    call RegSetup
+.p3 ld a, 1                 ; 03: the upper register brings bank $23
+    ld [$4100], a
+    ld a, [BANKID]
+    ldh [hT1], a
+    xor a
+    ld [$4100], a
+    ldh a, [hT1]
+    cp $23
+    jr z, .p4
+    BAD 3, $23, hT1, .p4r
+.p4r
+    call RegSetup
+.p4 ld hl, hCnt
+    dec [hl]
+    jp nz, .l
+    jp AfterTest
+ENDC
+
 TimerInt:
     push af
     push hl
@@ -898,7 +1010,9 @@ Hex1:
     inc de
     ret
 
-IF DEF(MBC5)
+IF DEF(REGTEST)
+TxtTitle: db "REGISTER TEST 1.0   "
+ELIF DEF(MBC5)
 TxtTitle: db "MBC5 CONTROL 1.2    "
 ELSE
 TxtTitle: db "MBC1 TEST 1.2       "
@@ -906,8 +1020,13 @@ ENDC
 TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
+IF DEF(REGTEST)
+Labels:   db "W0000 ", "W2100 ", "W4100 ", "W41 T ", "WA900 ", "CRASH "
+Kinds:    db "024TAX"
+ELSE
 Labels:   db "READ  ", "BANK  ", "HI    ", "INT   ", "PLAIN ", "CRASH "
 Kinds:    db "RBHIPX"
+ENDC
 Colors:   db $FF, $7F, $FF, $7F, $00, $00, $00, $00
 
 Font:
