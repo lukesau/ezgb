@@ -653,7 +653,8 @@ Unlike the 0918 mod's it has no line scroll and no font of its own.
 SET tab's third page, `DAILYBACKUP=1` in the file, off by default. At
 boot, when a save is waiting to be written and the save on the card was
 last written before today by the cart's clock, that file is copied to a
-backup first and the game's other backups are deleted. Written here from
+backup first and all but the newest three of the game's backups are deleted
+(one was kept [until 2026-12-30](#three-daily-backups-and-the-hour-in-a-backups-name-2026-12-30)). Written here from
 the description, not from the 0918 mod's code, which is davidesqalv's.
 
 **Themes.** `THEME=6` is the custom theme, from a `COLORS=RRGGBB,RRGGBB`
@@ -1295,6 +1296,28 @@ build before, in four fonts and four themes on both models, and the options,
 saves and fast launch dialogs in three of each; 288 held
 scrolls against the same page drawn again; and no access to VRAM while the
 LCD had it. Not run on a cart.
+
+### Three daily backups, and the hour in a backup's name (2026-12-30)
+
+**The daily backup keeps the newest three backups**, not one (`DAILY_KEEP`,
+`source/savemgr.c`). A dump cut short by a dying battery leaves a bad save
+on the card, and the next day's backup is a copy of it. With one backup
+that copy replaced the last good save; with three, the two before it are
+still there. Backups made by hand in Manage saves count among the three.
+
+**A save last written at 16:00 or later got a backup with a bad name**, in
+every build before this one: `Tetris 2026-12-29 H2-00.sav` for 18:00. No
+list showed it, so the backup looked as if it had not been made, and the
+daily backup never deleted it. FatFs's `WORD` is signed in this build, so
+`ftime >> 11` brought the sign down and the hour came out as `$F0` + hour.
+The hour and the year are masked now. The 0918 mod's types are unsigned
+and it does not have this. Backups already on a card with such a name stay
+there. `H0` to `H7` are 16 to 23: renamed to the hour, they list again.
+
+Checked in SameBoy: a card with a save of 18:00 the day before and four
+older backups, a save waiting, `DAILYBACKUP=1`. After the boot the card has
+the new save, a backup named `2026-12-29 18-00` with the old save's bytes,
+and the two newest of the four; the two oldest are gone. Not run on a cart.
 
 ### From kernel 1.07e (2026-12-30)
 

@@ -157,6 +157,10 @@ backups are deleted, so Manage saves shows that one. Later boots the same day
 find the file written today and leave the backup alone, so a save that went bad
 in a session can't replace it before the next day.
 
+The 1.06 mod keeps the newest three backups instead of one, since 2026-12-30.
+A dump cut short by a dying battery leaves a bad save, and the next day's
+backup is a copy of it: with three, the two before it are still good.
+
 Copying is slow (about 7 s for a 32 KB save), so it runs at most once a day per
 game, behind a box that says how long. On a cart whose clock reset, every save
 looks like today's or an old day's, so the test is only as good as the clock.

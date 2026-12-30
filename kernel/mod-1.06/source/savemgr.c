@@ -216,10 +216,14 @@ static void scan(void)
 		if(k == 1U)
 		{
 			have_live = 1U;
-			live.y = (UINT8)(fileinfo.fdate >> 9);
+			/* masked: FatFs's WORD is signed here, so the shift brings
+			   the sign down and an hour of 16 or more came out as $F0 +
+			   hour. Its backup was named "H2-00" for 18:00 and no list
+			   showed it (until 2026-12-30) */
+			live.y = (UINT8)((fileinfo.fdate >> 9) & 127U);
 			live.mo = (UINT8)((fileinfo.fdate >> 5) & 15U);
 			live.d = (UINT8)(fileinfo.fdate & 31U);
-			live.h = (UINT8)(fileinfo.ftime >> 11);
+			live.h = (UINT8)((fileinfo.ftime >> 11) & 31U);
 			live.mi = (UINT8)((fileinfo.ftime >> 5) & 63U);
 			live.n = 0U;
 		}
@@ -564,11 +568,14 @@ void save_manager(const char *name) __banked
 /* DAILY BACKUP (docs/save-manager.md): at boot, when a save is waiting to
    be written to savepath ("/SAVER/<base>.sav") and that file was last
    written before today by the cart's clock, it is copied to a backup first
-   and then the game's other backups are deleted, so the game has one backup, of
-   the save as it was before today's play. Later boots the same day find
-   the file written today and leave the backup alone. The test is only as
-   good as the clock. A 32 KB copy takes several seconds, at most once a
-   day a game. */
+   and then all but the newest DAILY_KEEP of the game's backups are deleted.
+   Later boots the same day find the file written today and leave the
+   backups alone. More than one is kept because a dump cut short by a dying
+   battery leaves a bad save, and the next day's backup is a copy of it:
+   the ones before it are still good. Until 2026-12-30 one was kept. The
+   test is only as good as the clock. A 32 KB copy takes several seconds,
+   at most once a day a game. */
+#define DAILY_KEEP 3U
 void save_daily(const char *savepath, UINT8 banks) __banked
 {
 	DWORD t;
@@ -612,13 +619,13 @@ void save_daily(const char *savepath, UINT8 banks) __banked
 	/* The new backup first, and the older ones go only when it is on the
 	   card: a copy that fails leaves what there was. Until 2026-11-25 the
 	   old ones were deleted first. The list is newest first and the new
-	   backup has the save's time, so it is the one that stays. */
+	   backup has the save's time, so the oldest go. */
 	if(backup() == 0U)
 	{
 		for(i = 0U; i < 64U; i++)
 		{
 			scan();
-			if(count <= 1U) break;
+			if(count <= DAILY_KEEP) break;
 			if(del_backup((UINT8)(count - 1U))) break;
 		}
 	}
