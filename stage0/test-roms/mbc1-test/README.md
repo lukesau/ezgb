@@ -174,4 +174,7 @@ the whole bank number, `$23` and 3, to the one bank register at `$2100`;
 everything else is the same code at the same addresses. It is there to
 tell whether what fails on the `CPU CGB` is the MBC1 mode or this pattern
 of reads. In SameBoy every count is 0.
+On an FW5 cart with the FW7 mod, version 1.2 and the control both run with
+every count 0 on our consoles (2026-12-30), a Game Boy Color with a late
+board among them.
 
