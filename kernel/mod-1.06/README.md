@@ -105,6 +105,7 @@ under the site.
 | With SORT BY PLAYS off a launch counts nothing and writes nothing to `/.ezgbplays`. The file is still read at boot, since it carries the stars and the setting, and written on a star or a change of the setting | `source/plays.c` |
 | The fast-load key on every console: `$7FD3 = 0`, `$7FD4 = $11` before a load, as the 0918 mod writes it, where the source as received writes `$7FD4 = 0` and is fast on a color console only ([firmware-diff.md](../../stage0/docs/firmware-diff.md)). Not timed on a cart | `source/Bank_fun.c`, `source/sdlist.c`, `source/ezgb_hw.h` |
 | On an FW6 that gives no mod version a ROM is loaded in runs of at most 32 sectors: EZ Flash's FW6 and FW6 mod 1.0 lose two bytes of every other 32 KB when a run is a 32 KB cluster ([fw6.md](../../stage0/docs/fw6.md#the-rom-load)) | `source/Bank_fun.c`, `source/ezcfg.c` |
+| On an FW7 that gives no mod version the runs are at most 64 sectors: in simulation the FW7 release of 2026-12-25 loses the first word after a page change inside a longer run ([fw7.md](../../stage0/docs/fw7.md#runs-that-cross-a-page)). Not tried on a cart | `source/Bank_fun.c`, `source/ezcfg.c` |
 | SGB BOOT: the header packets a Super Game Boy needs | `source/sgb.s`, `source/ezcfg.c`, `makefile` |
 | Two more SET pages for the mod's settings | `source/setpage.c`, `source/ezcfg.c`, `source/RTC.c` |
 | Themes: light, dark and four colors | `source/ezcfg.c` |
@@ -1294,6 +1295,29 @@ build before, in four fonts and four themes on both models, and the options,
 saves and fast launch dialogs in three of each; 288 held
 scrolls against the same page drawn again; and no access to VRAM while the
 LCD had it. Not run on a cart.
+
+### From kernel 1.07e (2026-12-30)
+
+EZ Flash released kernel 1.07e with FW7 on 2026-12-30, without its source.
+Read from the binary against 1.06e, it differs in the list (only folders
+and `.gb`, `.gbc` and `.sav` files), in a probe for a free cluster before a
+new save, in the messages around a load and a save, and in the three
+changes below. The mod already has its own form of the first two (HIDE
+FILES, and the free cluster search from the FSInfo sector), and its loads
+and saves already wait on no message.
+
+| What | Where |
+|---|---|
+| The 10 ms wait after every sector written to the card is gone, as in 1.07e | `source/SD_operate.c` |
+| A save file of 0 bytes counts as not there, as in 1.07e. As received it was "read": nothing was copied, and the game ran on what the last game left in save RAM | `source/Bank_fun.c` |
+| Page `$11` `$A205` is written 0 at every launch and after a save is written. 1.07e sets it to `$5A` when it launches a game with no save file and clears it when it writes a save, and while it is `$5A` takes the next game's save file for missing. The mod never tests it: the byte belongs to the last launch, and a stage1 that backs the save up leaves the kernel nothing to write. Stage1 clears it with the stamp too | `source/Bank_fun.c`, `stage1/src/backup.c` |
+
+The HELP tab still says `K1.06`: the source is 1.06's.
+
+Tried in SameBoy (2026-12-30) with a 32 KB battery game: with no save file
+and with one of 0 bytes save RAM is filled with `$FF`, a full save file is
+loaded with `$A205` at `$5A` beforehand and the byte reads 0 after, and the
+next boot writes the save file.
 
 ### What of the 0918 mod is not here
 
