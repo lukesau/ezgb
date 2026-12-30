@@ -11,8 +11,15 @@ its name in LAYOUT.
         --keep DIR           leave the raw captures and scratch cards in DIR
         --captions           put each shot's caption under its tile
 
-The card is built here from CARD, so the emulator card (sd/card.img) is
-neither read nor rebuilt.
+It shows the latest release: the 1.06 mod kernel as built
+(kernel/mod-1.06/release/en/ezgb.dat, make -C kernel/mod-1.06) and stage1
+with the version in FW_VERSION. When a release changes the firmware, point
+FW_VERSION at its file.
+
+The kernel runs from a copy with the header's CGB flag set ($0143 = $80),
+the mode the firmware mod starts it in; SHOWCASE_KERNEL names another ROM
+to run as it is. The card is built here from CARD, so the emulator card
+(sd/card.img) is neither read nor rebuilt.
 
 macOS only. Needs mtools, ImageMagick, swiftc, the SameBoy build with the EZ
 Jr stub (scripts/setup-sameboy.sh; buttons go in through
@@ -30,8 +37,9 @@ import time
 from dataclasses import dataclass, field
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-KVER = "1.05e-0731"
-MOD_KERNEL = os.environ.get("SHOWCASE_KERNEL", f"{ROOT}/kernel/{KVER}/kernel.gb")
+KERNEL_DAT = f"{ROOT}/kernel/mod-1.06/release/en/ezgb.dat"
+FW_VERSION = f"{ROOT}/stage1/VERSION.fw6"     # the firmware number, then the mod's version
+MOD_KERNEL = os.environ.get("SHOWCASE_KERNEL", "")
 SAMEBOY = os.environ.get("SAMEBOY", f"{ROOT}/tools/SameBoy/build/bin/SDL/sameboy")
 FONT = os.environ.get("SHOWCASE_FONT", "/System/Library/Fonts/Menlo.ttc")
 CAPTION_COLOR = "#9bbc0f"
@@ -81,7 +89,7 @@ STARS = {TETRIS: (12, True), CRYSTAL: (30, True)}
 BIG = ["UI=12"]
 
 PINK = "COLORS=000000,FFFFFF,FF5FA0"          # DV with a pink accent (docs/themes.md)
-THEME_PAGE = tap(SELECT) + tap(LEFT) + tap(A) + [("wait", 2.0)]   # SET, PREV wraps to page 3
+THEME_PAGE = tap(SELECT) + tap(LEFT) + [("wait", 2.0)]   # SET, left of page 1 is page 3
 
 SHOTS = [
     Shot("light", "Light", cfg=BIG, stars=STARS, steps=tap(DOWN, 2)),
@@ -90,7 +98,7 @@ SHOTS = [
     Shot("themes", "Themes", cfg=["THEME=7", PINK] + BIG, steps=THEME_PAGE),
     Shot("menu", "Hold A", cfg=["THEME=6", "COLORS=1E2A44,F2D7A0,E0A040"] + BIG, stars=STARS,
          steps=tap(DOWN, 3) + [("hold", A, 1.2), ("wait", 1.0)]),
-    Shot("splash", "Firmware mod", stage1="launch.png"),
+    Shot("splash", "Firmware mod", stage1="kernel.png"),
 ]
 
 LAYOUT = [
@@ -211,7 +219,18 @@ def crop(src, dst):
     run("magick", src, "-crop", f"{w}x{gh}+0+{h - gh}", "+repage", dst)
 
 
+def cgb_kernel(dst):
+    """the release kernel with the CGB flag, and the header checksum to match"""
+    d = bytearray(open(KERNEL_DAT, "rb").read())
+    d[0x143] = 0x80
+    d[0x14D] = -sum(b + 1 for b in d[0x134:0x14D]) & 0xFF
+    with open(dst, "wb") as f:
+        f.write(d)
+    return dst
+
+
 def main():
+    global MOD_KERNEL
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", nargs="?", default=f"{ROOT}/docs/banner.png")
     ap.add_argument("--only")
@@ -222,9 +241,10 @@ def main():
     for tool in ("magick", "mformat", "swiftc"):
         if not shutil.which(tool):
             sys.exit(f"error: {tool} not found")
-    for p in (SAMEBOY, MOD_KERNEL):
+    for p in (SAMEBOY, MOD_KERNEL or KERNEL_DAT):
         if not os.path.isfile(p):
             sys.exit(f"error: missing {p}")
+    fw = open(FW_VERSION).read().split()[0]
 
     tmp = a.keep or tempfile.mkdtemp(prefix="ezgb-banner-")
     os.makedirs(tmp, exist_ok=True)
@@ -233,15 +253,21 @@ def main():
         run("swiftc", "-O", f"{ROOT}/scripts/showcase/winid.swift", "-o", winid)
         card = os.path.join(tmp, "card.img")
         build_card(card, tmp)
+        if not MOD_KERNEL:
+            MOD_KERNEL = cgb_kernel(os.path.join(tmp, "kernel.gb"))
 
         by_name = {s.name: s for s in SHOTS}
         want = a.only.split(",") if a.only else [n for row in LAYOUT for n in row]
         tiles = {}
         if any(by_name[n].stage1 for n in want):
             print("capturing stage1...")
-            subprocess.run([f"{ROOT}/stage1/build.sh"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            s1 = os.path.join(tmp, "stage1-build")
+            subprocess.run([f"{ROOT}/stage1/build.sh"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           env=dict(os.environ, VERSION_FILE=FW_VERSION, STAGE1_OUT=s1))
             subprocess.run([sys.executable, f"{ROOT}/scripts/showcase/stage1-shots.py", card,
-                            os.path.join(tmp, "stage1"), "--winid", winid, "--model", "cgb", "--dark"], check=True)
+                            os.path.join(tmp, "stage1"), "--winid", winid, "--model", "cgb", "--dark",
+                            "--stage1", s1, "--kernel", KERNEL_DAT],
+                           check=True, env=dict(os.environ, SAMEBOY_EZFLASH_JR_FW=fw))
         for n in want:
             shot = by_name[n]
             raw = os.path.join(tmp, f"raw-{n}.png")

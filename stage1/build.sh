@@ -6,12 +6,13 @@
 # Build stage1 from source: stage1.gb, 32 KB, for the slot B BRAMs.
 # Needs SDCC (sm83), rgbfix, and the icon tiles from the splash build
 # (fpga/bootsplash/build/icon.2bpp, stage1/fw4/patches/bootsplash/build.sh).
-# Output: fpga/stage1/ (ignored, like every built firmware image).
+# Output: fpga/stage1/ (ignored, like every built firmware image), or
+# STAGE1_OUT.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 root=${EZGB_ROOT:-$repo}                  # checkout whose fpga/ holds inputs/outputs
-out="$root/fpga/stage1"
+out="${STAGE1_OUT:-$root/fpga/stage1}"        # STAGE1_OUT: build somewhere else
 b="$out/build"
 mkdir -p "$b"
 

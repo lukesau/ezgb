@@ -3,7 +3,8 @@
 
 Stage1 moves through its screens in a few frames, so this drives SameBoy's
 debugger over a PTY and stops at stage1's functions (addresses from the
-link map, fpga/stage1/build/stage1.map) to hold each screen for a capture:
+link map, build/stage1.map under --stage1) to hold each screen for a
+capture:
 
   splash.png    first fat_mount: the wordmark, LOADING... and the version
   prompt.png    the pending-save prompt (BACK UP SAVE? B:NO A:YES), which
@@ -16,7 +17,18 @@ The card is a copy of <card> with FLAUNCH= set to the target, the target's
 save in /SAVER, and a psram.bin holding a pending-backup stamp for it (AUTO
 SAVE off, so the prompt shows).
 
+With --kernel FILE the card gets FILE as /ezgb.dat and no fast launch or
+pending save, and there is one capture:
+
+  kernel.png    fat_load_command for the kernel: the wordmark, LOADING...
+                and the version
+
     stage1-shots.py <card.img> <outdir> --winid <winid bin>
+        --stage1 DIR     the stage1 build to run (default fpga/stage1)
+        --kernel FILE    capture kernel.png only
+
+The firmware number on the version line is what SameBoy's cart reports:
+SAMEBOY_EZFLASH_JR_FW, 5 when it is not set.
 """
 import argparse
 import errno
@@ -31,8 +43,6 @@ import sys
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-STAGE1 = os.path.join(ROOT, "fpga", "stage1", "stage1.gb")
-MAP = os.path.join(ROOT, "fpga", "stage1", "build", "stage1.map")
 SAMEBOY = os.environ.get("SAMEBOY", os.path.join(ROOT, "tools", "SameBoy", "build", "bin", "SDL", "sameboy"))
 TARGET = "/Pokemon/Pokemon Red.gb"
 SAVE = "/SAVER/Pokemon Red.sav"
@@ -41,9 +51,9 @@ SPIN = 0xDC00                 # free WRAM: stage1 data ends below $CC00, the han
 SAVING_HIT = 24               # fat_write calls before the SAVING... capture (frames to paint it)
 
 
-def syms():
+def syms(path):
     out = {}
-    for addr, name in re.findall(r"([0-9A-F]{8})\s+(_\w+)\s", open(MAP).read()):
+    for addr, name in re.findall(r"([0-9A-F]{8})\s+(_\w+)\s", open(path).read()):
         out[name] = int(addr, 16)
     return out
 
@@ -52,9 +62,18 @@ def mtools(*args):
     subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
 
 
-def make_card(src, wd, dark=False):
+def make_card(src, wd, dark=False, kernel=None):
     card = os.path.join(wd, "card.img")
     shutil.copy(src, card)
+    if kernel:
+        mtools("mcopy", "-o", "-i", card, kernel, "::/ezgb.dat")
+        ps = bytearray(256 * 1024)
+        m = 0x11 * 0x2000
+        ps[m + 0x201] = 0x88                  # battery canary alive
+        if dark:
+            ps[m + 0x414:m + 0x420] = b"TH\x01\xfe" + bytes.fromhex("0000c6183146ff7f")
+        open(os.path.join(wd, "psram.bin"), "wb").write(ps)
+        return card
     cfg = os.path.join(wd, "ezgb.cfg")
     with open(cfg, "wb") as f:
         f.write(f"FLAUNCH={TARGET}\r\n".encode())
@@ -127,15 +146,19 @@ def main():
     ap.add_argument("--winid", required=True)
     ap.add_argument("--model", default="dmg")
     ap.add_argument("--dark", action="store_true", help="boot in the dark theme (cgb)")
+    ap.add_argument("--stage1", default=os.path.join(ROOT, "fpga", "stage1"))
+    ap.add_argument("--kernel")
     a = ap.parse_args()
+    STAGE1 = os.path.join(a.stage1, "stage1.gb")
+    MAP = os.path.join(a.stage1, "build", "stage1.map")
     for p in (STAGE1, MAP, SAMEBOY):
         if not os.path.isfile(p):
             sys.exit(f"stage1-shots: missing {p} (stage1/build.sh, scripts/setup-sameboy.sh)")
-    s = syms()
+    s = syms(MAP)
     os.makedirs(a.outdir, exist_ok=True)
     wd = os.path.join(a.outdir, "card")
     os.makedirs(wd, exist_ok=True)
-    card = make_card(a.card, wd, a.dark)
+    card = make_card(a.card, wd, a.dark, a.kernel)
 
     env = os.environ.copy()
     env["SAMEBOY_EZFLASH_JR_IMG"] = card
@@ -181,6 +204,12 @@ def main():
 
     try:
         dbg.wait_for(r">", 15)
+        if a.kernel:
+            brk("_fat_load_command")
+            dbg.cmd("continue")
+            dbg.wait_for(r"Breakpoint \d+:", 60)
+            shot("kernel.png", s["_fat_load_command"])
+            return
         brk("_fat_mount")
         dbg.cmd("continue")
         dbg.wait_for(r"Breakpoint \d+:", 30)
