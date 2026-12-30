@@ -3,13 +3,14 @@
 #   make            mbc1test.gb
 #                   mbc5control.gb, the same test as an MBC5 game
 #                   regtest.gb, the register test
+#                   romcheck.gb, the ROM check
 #   make fault      mbc1test-fault.gb and regtest-fault.gb, built to fail
 #   make clean
 
 FONT := ../../../stage1/font/font8.txt
 
-all: mbc1test.gb mbc5control.gb regtest.gb
-fault: mbc1test-fault.gb regtest-fault.gb
+all: mbc1test.gb mbc5control.gb regtest.gb romcheck.gb
+fault: mbc1test-fault.gb regtest-fault.gb romcheck-fault.gb
 
 font.inc: $(FONT) ../page-switch/mkfont.py
 	python3 ../page-switch/mkfont.py $(FONT) $@
@@ -33,6 +34,16 @@ regtest-fault.gb: mbc1test.asm font.inc
 	rgbasm -D REGTEST -D FAULT -o regtest-fault.o mbc1test.asm
 	rgblink -p 0xFF -o $@ regtest-fault.o
 	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t REGTEST $@
+
+romcheck.gb: mbc1test.asm font.inc
+	rgbasm -D ROMCHECK -o romcheck.o mbc1test.asm
+	rgblink -p 0xFF -o $@ romcheck.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t ROMCHECK $@
+
+romcheck-fault.gb: mbc1test.asm font.inc
+	rgbasm -D ROMCHECK -D FAULT -o romcheck-fault.o mbc1test.asm
+	rgblink -p 0xFF -o $@ romcheck-fault.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t ROMCHECK $@
 
 mbc1test-fault.gb: mbc1test.asm font.inc
 	rgbasm -D FAULT -o mbc1test-fault.o mbc1test.asm

@@ -25,7 +25,11 @@ DEF rIE    EQU $FFFF
 
 DEF NREC EQU 8
 DEF NKIND EQU 6
+IF DEF(ROMCHECK)
+DEF NTEST EQU 2
+ELSE
 DEF NTEST EQU 5
+ENDC
 ; the kinds of error, the rows of wCnt; all but the last are the tests
 DEF K_READ EQU 0
 DEF K_BANK EQU 1
@@ -42,6 +46,8 @@ DEF E_COUNT EQU 5           ; the count kept in save RAM is off
 DEF E_BACK EQU 6            ; with the upper bank 0 again, the low bank's byte
 DEF E_RD1 EQU 7             ; four reads with the upper bank 1: EXPD and READ hold them
 DEF E_RD0 EQU 8             ; four reads with the upper bank 0 again
+DEF K_ROM EQU 1             ; the ROM check: a byte of a bank is not what was loaded
+DEF K_SUM EQU 2             ; the ROM check: bank 0's sum changed
 DEF FARSUB EQU $4000           ; the routine, the same place in every bank
 DEF FARSUB2 EQU $4060          ; the short routine: no stack, no save RAM
 DEF BANKID EQU $4080        ; the bank's number, in every bank
@@ -74,6 +80,10 @@ hT1:       db
 hT2:       db
 hT3:       db
 hT4:       db
+IF DEF(ROMCHECK)
+hSum:      dw
+hSumOk:    db
+ENDC
 
 SECTION "wram", WRAM0[$C000]
 wLine:     ds 20
@@ -110,6 +120,9 @@ Start:
     ldh [hPass], a
     ldh [hPass + 1], a
     ldh [hNRec], a
+IF DEF(ROMCHECK)
+    ldh [hSumOk], a
+ENDC
     ld a, $98
     ldh [hMap], a
     ; the screen: off in VBlank, font, map, colors, on
@@ -203,6 +216,12 @@ NextTest:
     ld [$4100], a
 IF DEF(REGTEST)
     jp TestReg
+ENDC
+IF DEF(ROMCHECK)
+    ldh a, [hTest]
+    or a
+    jp z, TestRead
+    jp TestVerify
 ENDC
     ldh a, [hTest]
     or a
@@ -651,6 +670,145 @@ TestPlain:
     HILOOP $20, FARSUB2
     jp AfterTest
 
+IF DEF(ROMCHECK)
+; The ROM check (romcheck.gb): is the game in the cart's memory still what
+; was loaded? After the READ test's upper bank writes, every bank from 1 to
+; $3F is selected and compared: FARSUB to BANKID against the template, the
+; rest against $FF. A wrong byte is listed with its address, the bank and
+; the value expected, and two reads of it. Then bank 0 is summed and the sum
+; compared with the first one taken.
+VRec:                       ; hl the address, c the bank, b the value expected
+    ld a, h
+    ldh [hAddr], a
+    ld a, l
+    ldh [hAddr + 1], a
+    ld a, c
+    ldh [hExp], a
+    ld a, b
+    ldh [hExp + 1], a
+    ld a, [hl]
+    ldh [hGot], a
+    ld a, [hl]
+    ldh [hGot + 1], a
+    push hl
+    REC .x
+.x  pop hl
+    ret
+
+TestVerify:
+    ld sp, WSTACK2
+    ld c, 1
+.bank
+    ld a, c
+    and $1F
+    ld [$2100], a
+    ld a, c
+    rlca
+    rlca
+    rlca
+    and 1
+    ld [$4100], a
+    ld hl, FARSUB
+    ld de, Template
+.cmp
+    ld a, [de]
+    cp [hl]
+    jr z, .next
+    ld a, l
+    cp LOW(Template.n1 - Template) + 1
+    jr z, .isn
+    cp LOW(Template.n2 - Template) + 1
+    jr z, .isn
+    cp LOW(BANKID)
+    jr nz, .bad
+.isn
+    ld a, [hl]
+    cp c
+    jr z, .next
+    ld b, c
+    jr .rec
+.bad
+    ld a, [de]
+    ld b, a
+.rec
+    call VRec
+.next
+    inc de
+    inc l
+    ld a, l
+    cp LOW(BANKID) + 1
+    jr nz, .cmp
+IF DEF(FAULT)
+    ld a, c
+    cp 5
+    jr nz, .fill
+    ld b, $FF
+    ld hl, $5123
+    call VRec
+    ld hl, BANKID + 1
+ENDC
+.fill
+    ld a, [hl]
+    inc a
+    jr z, .fn
+    ld b, $FF
+    call VRec
+.fn inc hl
+    bit 7, h
+    jr z, .fill
+    inc c
+    ld a, c
+    cp $20                  ; MBC1 has no bank $20
+    jr nz, .nb
+    inc c
+.nb ld a, c
+    cp $40
+    jp nz, .bank
+    ; bank 0
+    ld hl, 0
+    ld de, 0
+.sum
+    ld a, [hli]
+    add e
+    ld e, a
+    jr nc, .nc
+    inc d
+.nc bit 6, h
+    jr z, .sum
+    ldh a, [hSumOk]
+    or a
+    jr nz, .have
+    inc a
+    ldh [hSumOk], a
+    ld a, d
+    ldh [hSum], a
+    ld a, e
+    ldh [hSum + 1], a
+    jp AfterTest
+.have
+    ldh a, [hSum]
+    cp d
+    jr nz, .sbad
+    ldh a, [hSum + 1]
+    cp e
+    jp z, AfterTest
+.sbad
+    ld a, K_SUM
+    ldh [hKind], a
+    xor a
+    ldh [hAddr], a
+    ldh [hAddr + 1], a
+    ldh a, [hSum]
+    ldh [hExp], a
+    ldh a, [hSum + 1]
+    ldh [hExp + 1], a
+    ld a, d
+    ldh [hGot], a
+    ld a, e
+    ldh [hGot + 1], a
+    REC AfterTest
+ENDC
+
 IF DEF(REGTEST)
 ; The register test (regtest.gb): which write disturbs which register. The
 ; four registers are set to known values, one kind of write is made 16
@@ -1010,7 +1168,9 @@ Hex1:
     inc de
     ret
 
-IF DEF(REGTEST)
+IF DEF(ROMCHECK)
+TxtTitle: db "ROM CHECK 1.0       "
+ELIF DEF(REGTEST)
 TxtTitle: db "REGISTER TEST 1.0   "
 ELIF DEF(MBC5)
 TxtTitle: db "MBC5 CONTROL 1.2    "
@@ -1020,7 +1180,10 @@ ENDC
 TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
-IF DEF(REGTEST)
+IF DEF(ROMCHECK)
+Labels:   db "READ  ", "ROM   ", "BANK 0", "      ", "      ", "CRASH "
+Kinds:    db "RVZ  X"
+ELIF DEF(REGTEST)
 Labels:   db "W0000 ", "W2100 ", "W4100 ", "W41 T ", "WA900 ", "CRASH "
 Kinds:    db "024TAX"
 ELSE
@@ -1036,9 +1199,8 @@ FontEnd:
 ; The routine, in every bank. Gives back a = the bank from its code, l =
 ; the bank from the byte at BANKID, h = 0 or 1 when a push and pop in the
 ; bank did not match. Keeps bc and de, on the stack.
-FOR N, 1, 64
-SECTION "bank{d:N}", ROMX[FARSUB], BANK[N]
-Sub{d:N}:
+; \1 the bank's number, \2 the label the body starts at
+MACRO BODY
     push bc
     push de
     ld hl, sVar
@@ -1071,19 +1233,32 @@ Sub{d:N}:
     pop bc
     ld a, [BANKID]
     ld l, a
-    ld a, N
+.n1 ld a, \1
     ret
 .bad1
     pop hl
 .bad2
     ld h, 1
     jr .out
-    ds FARSUB2 - @, $FF
+    ds FARSUB2 - FARSUB - (@ - \2), $FF
     ld a, [BANKID]
     ld l, a
     ld h, 0
-    ld a, N
+.n2 ld a, \1
     ret
-    ds BANKID - @, $FF
-    db N
+    ds BANKID - FARSUB - (@ - \2), $FF
+    db \1
+ENDM
+
+FOR N, 1, 64
+SECTION "bank{d:N}", ROMX[FARSUB], BANK[N]
+Sub{d:N}:
+    BODY N, Sub{d:N}
 ENDR
+
+IF DEF(ROMCHECK)
+; What every bank holds from FARSUB to BANKID, with 0 where its number is.
+SECTION "template", ROM0
+Template:
+    BODY 0, Template
+ENDC

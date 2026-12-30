@@ -245,3 +245,24 @@ also fit the earlier results: a wrong byte that stays wrong until the game
 is loaded again, a crash at the same point of every pass, and wrong values
 that are no bank's number.
 
+## The ROM check
+
+`make` also builds `romcheck.gb` (`make fault`: `romcheck-fault.gb`), an
+MBC1 game from the same source. It asks whether the game in the cart's
+memory is still what was loaded. Each pass, in both speeds:
+
+| Row | |
+|---|---|
+| `READ` | the `READ` test of the MBC1 test: the upper bank written `$2000` times, four reads after each write |
+| `ROM` | every bank from 1 to `$3F` selected and all `$4000` bytes compared with what the source puts there |
+| `BANK 0` | bank 0 summed and compared with the first sum taken (listed as `Z`, the sums in `EXPD` and `READ`) |
+
+A `V` line is one wrong byte: `ADDR` its address, `EXPD` the bank and the
+value expected, `READ` two more reads of it. A byte that reads the same
+wrong value both times is stored wrong. The banks all hold the same bytes
+but for their number, so a whole bank that is wrong lists the bank number
+bytes (`4047`, `4069`, `4080`) and another bank's number.
+
+A pass takes about 25 seconds. In SameBoy every count is 0, and the build
+made to fail lists a `V` line.
+
