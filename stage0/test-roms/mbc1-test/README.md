@@ -71,3 +71,22 @@ changed bank number on one turn of each loop, an extra count, a jump to
 runs with every count 0 (2026-12-30).
 
 The font is GBDK's 8px font (`stage1/font/font8.txt`).
+
+## Result on the CPU CGB
+
+2026-12-30, the reporter's `CPU CGB` console, the firmware with the late
+save RAM write, 40 passes:
+
+| Row | `1X` | `2X` |
+|---|---|---|
+| `BANK` | `84` | `32` |
+| `HI` | `FF` | `FF` |
+| `INT` | `FF` | `FF` |
+| `CRASH` | `73` | `74` |
+
+It froze now and then. The eight errors listed are all of one kind: with
+the upper register 1 and the low bank 3, bank `$21` answered where `$23`
+should, both as the routine that ran and as the byte read. The same build
+of the game with an MBC5 header (korxo's v1.2) runs on that console, and so
+does Super Mario Land 2 DX. So what fails there is the MBC1 upper bank
+write, in single speed as well. Why is not known yet.
