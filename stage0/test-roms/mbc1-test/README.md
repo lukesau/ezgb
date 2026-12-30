@@ -27,7 +27,8 @@ It is an MBC1 game of 1 MB with 8 KB of save RAM. Every bank from 1 to
 no bank `$20`: that is bank `$21`). The routine pushes and pops eight
 pairs of words and compares them, counts in save RAM, calls bank 0, and
 gives back its bank's number twice: from its code and from the byte it
-reads. With the stack at `$B000` there are three tests, in single speed
+reads. With the stack at `$B000` there are three tests, and two more with
+the stack in work RAM, in single speed
 (`1X`) and on a Game Boy Color in double speed (`2X`):
 
 | Row | Test |
@@ -35,6 +36,8 @@ reads. With the stack at `$B000` there are three tests, in single speed
 | `BANK` | 4,096 calls, every bank in turn: the low bank register and then the upper one are written, the routine called, and both put back |
 | `HI` | 8,192 calls the way the game's `rst $00` makes them: the low bank stays 3, the upper register is set to 1 for the call and to 0 after it. Bank `$23` has to answer, and bank 3 has to be there again afterwards |
 | `INT` | 4,096 of the `HI` calls with the timer interrupt every 116 cycles. The handler counts in save RAM and in high RAM, and the counts are compared |
+| `WRAM` | the `HI` test with the stack in work RAM: the routine still counts in save RAM, but no push or call writes there (since 1.1) |
+| `PLAIN` | the same with a short routine that reads its bank's number and comes back: between the upper bank write and the read nothing is written to the cart (since 1.1) |
 | `CRASH` | jumps to nowhere: an unused byte of the ROM is `$FF`, which is a call to `$0038`, and that counts one against the test that was running and goes on with the next |
 
 Each count stops at `FF`. The first eight errors are listed:
@@ -90,3 +93,11 @@ should, both as the routine that ran and as the byte read. The same build
 of the game with an MBC5 header (korxo's v1.2) runs on that console, and so
 does Super Mario Land 2 DX. So what fails there is the MBC1 upper bank
 write, in single speed as well. Why is not known yet.
+
+Version 1.1 adds the `WRAM` and `PLAIN` rows to tell which writes are
+involved. The errors listed do not fit a wrong bank register alone: bank
+3 was there again each time the upper register went back to 0, so the low
+bank bits were still 3. If `PLAIN` fails, the upper bank write is enough.
+If only `HI` and `INT` fail, it takes writes to the save RAM between the
+bank write and the read, and `WRAM` says whether the count is enough or it
+takes the stack.

@@ -24,13 +24,15 @@ DEF rBCPD  EQU $FF69
 DEF rIE    EQU $FFFF
 
 DEF NREC EQU 8
-DEF NKIND EQU 4
-DEF NTEST EQU 3
-; the kinds of error, the rows of wCnt; the first four are the tests
+DEF NKIND EQU 6
+DEF NTEST EQU 5
+; the kinds of error, the rows of wCnt; all but the last are the tests
 DEF K_BANK EQU 0
 DEF K_HI EQU 1
 DEF K_INT EQU 2
-DEF K_CRASH EQU 3
+DEF K_WRAM EQU 3
+DEF K_PLAIN EQU 4
+DEF K_CRASH EQU 5
 ; what was wrong, the high byte of ADDR; the low byte is the bank
 DEF E_CODE EQU 1            ; the routine that ran was another bank's
 DEF E_DATA EQU 2            ; the byte read in the bank was another bank's
@@ -39,10 +41,12 @@ DEF E_REGS EQU 4            ; the registers kept on the stack came back wrong
 DEF E_COUNT EQU 5           ; the count kept in save RAM is off
 DEF E_BACK EQU 6            ; with the upper bank 0 again, the low bank's byte
 DEF FARSUB EQU $4000           ; the routine, the same place in every bank
+DEF FARSUB2 EQU $4060          ; the short routine: no stack, no save RAM
 DEF BANKID EQU $4080        ; the bank's number, in every bank
 
 DEF WSTACK EQU $DFF0        ; the stack between tests
 DEF STACKTOP EQU $B000      ; the stack in a test: save RAM
+DEF WSTACK2 EQU $D800       ; the stack in the WRAM and PLAIN tests
 DEF sOam EQU $AF00          ; the sprite table, under the stack
 DEF sBank EQU $A800
 DEF sVar EQU $A801
@@ -200,7 +204,11 @@ NextTest:
     jp z, TestBank
     dec a
     jp z, TestHi
-    jp TestInt
+    dec a
+    jp z, TestInt
+    dec a
+    jp z, TestWram
+    jp TestPlain
 
 ; Where a test ends, and where Crash comes back to.
 AfterTest:
@@ -422,7 +430,7 @@ TestBank:
 ; The upper bank register alone, the way the patched game's rst $00 does
 ; it: the low bank stays 3, the upper one is set for the call and cleared
 ; after it. \1 times $100 calls. Bank $23 has to answer, and bank 3 has to
-; be back afterwards.
+; be back afterwards. \2 is the routine called.
 MACRO HILOOP
     xor a
     ld [sVar], a
@@ -439,7 +447,7 @@ MACRO HILOOP
     push af
     ld a, 1
     ld [$4100], a
-    call FARSUB
+    call \2
     KEEP
     ld a, 0
     ld [$4100], a
@@ -489,7 +497,7 @@ ENDM
 
 TestHi:
     ld sp, STACKTOP
-    HILOOP $20
+    HILOOP $20, FARSUB
 IF DEF(FAULT)
     rst $38
 ENDC
@@ -511,7 +519,7 @@ TestInt:
     ld a, $04
     ldh [rIE], a
     ei
-    HILOOP $10
+    HILOOP $10, FARSUB
     di
     ld c, $23
     ld a, [sTick]
@@ -525,6 +533,21 @@ ENDC
     jp z, AfterTest
     ld b, a
     BAD E_COUNT, b, hT1, AfterTest
+
+; The HI test with the stack in work RAM: the routine still counts in save
+; RAM, but no push or call writes there.
+TestWram:
+    ld sp, WSTACK2
+    HILOOP $20, FARSUB
+    jp AfterTest
+
+; The same with the short routine, which reads its bank's number and comes
+; back: between the upper bank write and the read nothing is written to the
+; cart but the return address, and that goes to work RAM.
+TestPlain:
+    ld sp, WSTACK2
+    HILOOP $20, FARSUB2
+    jp AfterTest
 
 TimerInt:
     push af
@@ -776,12 +799,12 @@ Hex1:
     inc de
     ret
 
-TxtTitle: db "MBC1 TEST 1.0       "
+TxtTitle: db "MBC1 TEST 1.1       "
 TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
-Labels:   db "BANK  ", "HI    ", "INT   ", "CRASH "
-Kinds:    db "BHIX"
+Labels:   db "BANK  ", "HI    ", "INT   ", "WRAM  ", "PLAIN ", "CRASH "
+Kinds:    db "BHIWPX"
 Colors:   db $FF, $7F, $FF, $7F, $00, $00, $00, $00
 
 Font:
@@ -833,6 +856,12 @@ Sub{d:N}:
 .bad2
     ld h, 1
     jr .out
+    ds FARSUB2 - @, $FF
+    ld a, [BANKID]
+    ld l, a
+    ld h, 0
+    ld a, N
+    ret
     ds BANKID - @, $FF
     db N
 ENDR
