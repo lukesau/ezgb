@@ -60,7 +60,10 @@ fw7)      stock_updater=$repo/tools/ezflashjr/official/2026-12-25_FW7_K1.07e/Upd
           bank1_patch=$repo/stage0/sd-recover-fw5-0918.psm
           bank1_allow="--allow 12B --allow 19F --allow 1A0 --allow 1A5 --allow 224 --allow 23A --allow 326 --allow 370 --allow 377"
           # the logic differs from stock's by the loader, so the proof against stock is for PATCHES=0
-          [ "$patches" = 0 ] || { hold=--load-wait; prove=0; } ;;
+          [ "$patches" = 0 ] || { hold=--load-wait; prove=0; }
+          # the mod also starts a game's save RAM writes late, for the first Game Boy Color CPU
+          # (issue 22, psram_ctrl.v WE_DELAY). WE_DELAY=0 builds without it
+          [ "$patches" = 0 ] || : "${WE_DELAY=-3}"; [ "${WE_DELAY:-}" != 0 ] || WE_DELAY= ;;
 *)        echo "unknown firmware: $fw" >&2; exit 2 ;;
 esac
 db=${S3DB:-$repo/fpga/db/spartan3.zstd}

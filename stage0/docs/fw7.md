@@ -139,3 +139,12 @@ handshake, so it is not proven against stock. It is simulated instead:
 (2026-12-30).
 
 The mod writes its version to pSRAM, so the kernel gives it whole clusters.
+
+It also starts a game's save RAM writes late (`WE_DELAY=-3`, `psram_ctrl.v`):
+the write to the chip begins 3 to 4 cycles of the 81.8 MHz clock after
+`/WR` falls, because on the first Game Boy Color CPU two address lines are
+still moving then ([issue 22](https://github.com/lukesau/ezgb/issues/22),
+[write-timing](../test-roms/write-timing/README.md)). The menu's writes are
+as before. `WE_DELAY=0` builds without it. With it the same loads are
+complete in simulation, and 24 single sector reads after the load leave the
+loaded bytes as they were.

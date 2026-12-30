@@ -305,7 +305,9 @@ module psram_ctrl (
     initial we_dl = 0;
     always @(posedge clk_fx) we_dl <= {we_dl[`WE_DELAY-1:0], !wr_n};
 `ifdef WE_DELAY_GAME
-    // a test: only in a game, the menu's writes as before
+    // only in a game, the menu's writes as before: with the delay in the
+    // menu too the kernel crashed after a while on every console
+    // (2026-12-29, cause not found). The FW7 mod builds this form
     wire we_gb_p = we_gb & (we_dl[`WE_DELAY] | kernel_mode);
 `else
     wire we_gb_p = we_gb & we_dl[`WE_DELAY];
