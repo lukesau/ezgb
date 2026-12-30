@@ -37,8 +37,8 @@ Both from-source firmwares have been flashed to carts with the updater
 built from source, and run the kernels built from source.
 
 FW4 and FW5 are the two firmware generations; a cart runs one or the other
-([which is which](docs/kernel-versions.md)). 1.04e is the kernel for FW4,
-and both 1.05e builds are for FW5.
+([which is which](docs/kernel-versions.md)). EZ Flash released 1.04e with
+FW4 and both 1.05e builds with FW5.
 
 ## Building
 
@@ -141,15 +141,17 @@ firmware update. An interrupted write nearly always falls back to the
 cart's factory firmware, but in rare cases needs hardware tools to repair.
 The release notes explain the risk.
 
-#### Older kernels and firmware
+#### Archive: the IPS patches
 
-The mod for kernels 1.04e and 1.05e and for FW4 and FW5 was a set of IPS
-patches on EZ Flash's files, last released as
-[mod-7.2](https://github.com/lukesau/ezgb/releases/tag/mod-7.2). That
-release stays up for carts on those versions and gets no more updates. The
-[patcher page](https://lukesau.github.io/ezgb/patcher/) applies its patches
-in a browser; `kernel/tools/kernel-patch.py` or any IPS tool also works
-([docs/distribution.md](docs/distribution.md)).
+Before the 1.06 source the mod was a set of IPS patches on EZ Flash's
+files: kernels 1.04e and 1.05e, and the FW4 and FW5 updaters. The last of
+them is [mod-7.2](https://github.com/lukesau/ezgb/releases/tag/mod-7.2).
+It is kept as an archive, gets no more updates, and is not what to install
+now: kernel 1.06 mod runs on every firmware, FW4 and FW5 included, and
+leaves out the features a firmware can't do. The
+[patcher page](https://lukesau.github.io/ezgb/patcher/) still applies the
+old patches in a browser; `kernel/tools/kernel-patch.py` or any IPS tool
+also works ([docs/distribution.md](docs/distribution.md)).
 
 ### Features
 
@@ -162,7 +164,8 @@ Each links to a doc with the details.
 - [Themes](docs/themes.md): light, dark, DV, four colors, or your own
   background, text and accent from a picker on the SET tab.
 - [File icons and a readable highlight](docs/browser.md#icons-and-the-selection-bar): white on
-  black instead of black on dark gray, which an original Game Boy can't show.
+  black instead of black on dark gray, which is hard to read on an original
+  Game Boy without the contrast turned all the way up.
 - [Clean ROM names](docs/browser.md#clean-names): `Tetris (World) (Rev 1).gb`
   shows as `Tetris`.
 - [Closed boxes](docs/prompts.md) for the prompts and the START
