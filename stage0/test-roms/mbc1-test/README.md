@@ -141,3 +141,28 @@ listed, and drops `WRAM`, which said nothing `PLAIN` did not. A line like
 the page was not there yet for the first access. Four equal wrong reads
 mean the wrong page stays. In SameBoy every count is 0, and the build made
 to fail lists that line.
+
+2026-12-30, version 1.2, the same console and firmware, 15 passes of a run
+that froze often before it got that far:
+
+| Row | `1X` | `2X` |
+|---|---|---|
+| `READ` | `FF` | `FF` |
+| `BANK` | `0E` | `0F` |
+| `HI` | `00` | `00` |
+| `INT` | `00` | `00` |
+| `PLAIN` | `00` | `FF` |
+| `CRASH` | `38` | `3C` |
+
+The list: `B 2 0204 0004 0044`, crashes in tests 1, 2 and 3, then
+`P 2 0123 0023 0001`, `P 2 0223 0023 0034`, `P 2 0323 0000 009A`,
+`P 2 0123 0023 0001`. No `R` line: the first pass of `READ` was clean in
+both speeds, and its count filled up later, after the list was full. With
+116 crashes in 150 runs of a test most runs ended early, which is why `HI`
+and `INT` count nothing this time.
+
+Two of the listed reads are not another bank's number at all: `44` for
+`04` and `34` for `23`. So what comes back wrong on this console is not
+always a whole bank. The three results differ too much from each other to
+say more, and the question 1.2 was built for is not answered.
+
