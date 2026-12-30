@@ -1,4 +1,4 @@
-EZ Flash Jr kernel 1.06 mod @VERSION@
+EZ Flash Jr kernel 1.07 mod @VERSION@
 =================================
 
 A kernel for the EZ Flash Junior, built from EZ Flash's 1.06 kernel source
@@ -23,7 +23,7 @@ It is a whole kernel, not a patch.
 
   1. Keep a copy of the ezgb.dat that is on the card's root now.
   2. Copy the file to the card's root and name it ezgb.dat.
-  3. Power on. The HELP tab shows K1.06 MOD @VERSION@.
+  3. Power on. The HELP tab shows K1.07 MOD @VERSION@.
 
 To go back, put your copy of the old ezgb.dat on the card again.
 

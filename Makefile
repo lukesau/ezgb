@@ -40,7 +40,7 @@
 #   make stock-1.06                     kernel/stock-1.06 as received
 #   make mod-1.06                       kernel/mod-1.06, with this project's fixes
 #   make mod-1.06 DEBUG=1               the same with the development checks, as ezgb-debug.dat
-#   make dist-1.06                      its release folder, dist/k1.06-mod-<version>
+#   make dist-1.06                      its release folder, dist/k1.07-mod-<version>
 #                                       (kernel/mod-1.06/tools/make-dist.sh)
 #
 # STAGE1=stock builds the updaters with the stock stage1 from source instead of

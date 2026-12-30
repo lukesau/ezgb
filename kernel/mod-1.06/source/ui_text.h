@@ -75,9 +75,9 @@
    file (build/mod_version.h). At most 20 characters. */
 #include "mod_version.h"
 #ifdef MOD_DEBUG
-#define UI_HELP_KERNEL          "K1.06 MOD " MOD_VERSION " DEBUG"	/* a make DEBUG=1 build */
+#define UI_HELP_KERNEL          "K1.07 MOD " MOD_VERSION " DEBUG"	/* a make DEBUG=1 build */
 #else
-#define UI_HELP_KERNEL          "K1.06 MOD " MOD_VERSION
+#define UI_HELP_KERNEL          "K1.07 MOD " MOD_VERSION
 #endif
 
 /* ---------- time settings (RTC.c) ---------- */

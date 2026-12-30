@@ -4,8 +4,8 @@
 #
 #   kernel/mod-1.06/tools/make-dist.sh [FIRMWARE.gb ...]
 #
-# Writes dist/k1.06-mod-<version>/ (ignored):
-#   ezgb-k1.06-mod-<version>.dat       the kernel
+# Writes dist/k1.07-mod-<version>/ (ignored):
+#   ezgb-k1.07-mod-<version>.dat       the kernel
 #   manifest.json                      version, commit, size and checksums
 #   README.txt                         kernel/mod-1.06/release-README.txt filled in
 # A firmware updater given on the command line is copied in under its own
@@ -20,8 +20,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 repo=$(cd "$here/../.." && pwd)
 ver=$(head -1 "$here/VERSION")
 gbdk=${GBDK2020:-$repo/tools/gbdk-2020-4.5.0/gbdk}
-name=ezgb-k1.06-mod-$ver
-out=$repo/dist/k1.06-mod-$ver
+name=ezgb-k1.07-mod-$ver
+out=$repo/dist/k1.07-mod-$ver
 
 dirty=
 [ -z "$(git -C "$repo" status --porcelain)" ] || dirty=1
@@ -62,7 +62,7 @@ for k in kernels:
     # a kernel is whole banks, MBC1, titled EZGB, and never the debug build
     assert len(d) % 0x4000 == 0 and d[0x134:0x138] == b"EZGB" and d[0x147] == 1, k["file"]
     assert b"DEBUG" not in d, f"{k['file']}: a debug build"
-manifest = {"name": "EZ Flash Jr kernel 1.06 mod", "version": ver, "commit": commit,
+manifest = {"name": "EZ Flash Jr kernel 1.07 mod", "version": ver, "commit": commit,
             "kernels": kernels, "firmware": [entry(f) for f in firmware]}
 if dirty != "0":
     manifest["uncommitted_changes"] = True
