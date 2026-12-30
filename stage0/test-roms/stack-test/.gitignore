@@ -1,0 +1,4 @@
+*.o
+*.sym
+*.gb
+font.inc
