@@ -46,6 +46,7 @@ entries ([browser.md](browser.md#the-416-entry-cap)).
 | `$A200` | AUTO SAVE: 1 skips the prompt | stock, the SET tab |
 | `$A201` | `$88`: the cart has power. Anything else is `BATTERY DRY` | stock (`BatteryCheck`, `00:1835`) |
 | `$A202`, `$A210`-`$A213`, `$A220`-`$A224` | RTC game mark (`$77`), launch time, game clock copy | stock 1.05e |
+| `$A205` | `$5A`: the last game launched had no save file; cleared when a save is written. While it is set the next game's save file is taken for missing. The 1.06 mod and our stage1 only clear it | stock 1.07e (`01:5761`) |
 | `$A300`-`$A3FE` | the last ROM's full path, NUL-terminated ([last-rom.md](last-rom.md)) | stock (`LastRomPersist`, `01:4856`) |
 | `$A400`-`$A403` | SGB BOOT: `'S'`, `'G'`, value, complement ([sgb-boot.md](sgb-boot.md)) | mod |
 | `$A404`-`$A407` | SORT BY PLAYS ([stars.md](stars.md)) | mod |

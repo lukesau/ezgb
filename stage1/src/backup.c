@@ -98,6 +98,7 @@ uint8_t backup_offer(uint8_t *buf, uint8_t manual, const char *keep)
             if (keep && strcmp(path, keep)) {
                 psram_map(PSRAM_META);
                 PSRAM[0x000] = 0;
+                PSRAM[PSRAM_K107_NEW] = 0;
                 psram_unmap();
             }
             say("", "");
@@ -134,6 +135,7 @@ uint8_t backup_offer(uint8_t *buf, uint8_t manual, const char *keep)
     }
     psram_map(PSRAM_META);
     PSRAM[0x000] = 0;                   /* backed up: no stamp */
+    PSRAM[PSRAM_K107_NEW] = 0;
     psram_unmap();
     say("SAVE BACKED UP", "");
     wait_frames(60);

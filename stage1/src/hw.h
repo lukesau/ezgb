@@ -50,6 +50,11 @@
  * with it, and the kernel drops its stamp at that boot (ezcfg.c
  * autosave_boot). Stage1 leaves the canary for the kernel to rewrite. */
 #define PSRAM_CANARY 0x201
+/* Page $11 $A205: stock K1.07e sets it to $5A when it launches a game that
+ * has no save file, clears it only when it backs a save up itself, and
+ * while it is $5A takes the next game's save file as missing. stage1 clears
+ * it wherever it clears the stamp, since the kernel's backup then never runs. */
+#define PSRAM_K107_NEW 0x205
 #define PSRAM_CANARY_OK 0x88
 /* Page $11 $A410-$A411 = "S1": stage1 tells the kernel the user canceled
  * fast launch (START held), so the kernel doesn't fast launch either. The
