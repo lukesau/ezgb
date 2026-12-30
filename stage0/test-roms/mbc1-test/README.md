@@ -67,6 +67,7 @@ freeze shows where it was. A pass takes about 13 seconds.
 
 In SameBoy the ROM runs with every count 0, and the build made to fail (a
 changed bank number on one turn of each loop, an extra count, a jump to
-`$0038`) lists each kind in both columns. Not run on a cart.
+`$0038`) lists each kind in both columns. On an FW5 cart with FW7 in a
+Game Boy Advance SP it runs with every count 0 (2026-12-30).
 
 The font is GBDK's 8px font (`stage1/font/font8.txt`).
