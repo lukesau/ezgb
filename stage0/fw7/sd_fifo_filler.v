@@ -1,8 +1,11 @@
-// FW7's filler: FW4's (stage0/fw4/rtl/sd_fifo_filler.v, below), which FW5
-// and FW6 also use, with the acknowledge waiting for the memory. In a load a
-// word is taken only when the byte sequencer (sd_mem_path) is idle or in its
-// last cycle, so neither the word nor its address can move on while the
-// four bytes are written. ack_cnt stops at 2 until then.
+// FW7's filler (the release of 2026-12-25) is FW4's
+// (stage0/fw4/rtl/sd_fifo_filler.v, below), which FW5 and FW6 also use.
+//
+// LOAD_WAIT is the build EZ Flash sent on 2026-12-16, which the mod builds
+// with: the acknowledge waits for the memory. In a load a word is taken
+// only when the byte sequencer (sd_mem_path) is idle or in its last cycle,
+// so neither the word nor its address can move on while the four bytes
+// are written. ack_cnt stops at 2 until then.
 //
 // The two data FIFOs' other side and the master that empties and fills
 // them: Marek Czerski's sd_fifo_filler from the OpenCores WISHBONE SD Card
@@ -50,13 +53,15 @@
 // Block: stage0/fw4/blocks/sd_fifo_filler.blk.
 
 module sd_fifo_filler (
+`ifdef LOAD_WAIT
+    input load_busy_2x, done,       // a load is running; its byte sequencer, {done, cnt}
+    input [3:0] cnt,
+    output wbm_ack_i,
+`endif
     input clk_mode,
     input soft_rst,                 // the software reset, SD-clock copy: the filler's rst
     input fifo_rst,                 // the FIFOs' reset from the SD side: soft_rst | neither FIFO started
     input clr_i,                    // the FIFOs' clr: a constant-0 LUT in the data host block
-    input load_busy_2x, done,       // a load is running; its byte sequencer, {done, cnt}
-    input [3:0] cnt,
-    output wbm_ack_i,
     input gnd1_i,                   // another constant-0 LUT there: the address incrementer's carry-in
     input start_rx_fifo_i,          // en_rx_i
     input start_tx_fifo_i,          // en_tx_i
@@ -82,14 +87,21 @@ module sd_fifo_filler (
     assign wbm_we_o = start_rx_fifo_i & !rx_empty;
     assign wbm_we_x = wbm_we_o;
     wire wbm_stb_o = start_rx_fifo_i ? wbm_cyc_o & fifo_rd_ack : wbm_cyc_o;
-    // FW7: in a load the word waits until the last one is written
+`ifdef LOAD_WAIT
     wire mem_rdy = !load_busy_2x | ({done, cnt} == 5'd16) | ({done, cnt} == 5'd15);
-    assign wbm_ack_i = wbm_stb_o & (ack_cnt == 2'd2) & mem_rdy;         // EZ Flash's slave: the third cycle of a strobe
+    assign wbm_ack_i = wbm_stb_o & (ack_cnt == 2'd2) & mem_rdy;
+`else
+    wire wbm_ack_i = wbm_stb_o & (ack_cnt == 2'd2);         // EZ Flash's slave: the third cycle of a strobe
+`endif
     wire fifo_rd = wbm_cyc_o & wbm_ack_i;
 
     always @(posedge clk_mode)
         if (wbm_ack_i) ack_cnt <= 2'd0;
+`ifdef LOAD_WAIT
         else if (wbm_stb_o & ack_cnt != 2'd2) ack_cnt <= ack_cnt + 2'd1;
+`else
+        else if (wbm_stb_o) ack_cnt <= ack_cnt + 2'd1;
+`endif
 
     initial fifo_rd_ack = 1'b1;
     always @(posedge clk_mode or posedge soft_rst)

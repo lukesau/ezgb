@@ -1,5 +1,5 @@
-// FW7's: FW6's (stage0/fw6/picoblaze_ports.v, below) with the second port_id register
-// a copy of bit 6, where FW6's is of bit 3.
+// FW7's (the release of 2026-12-25): FW6's (stage0/fw6/picoblaze_ports.v,
+// below) reading port_id itself. The PicoBlaze has no second copy of a bit.
 //
 // FW6's PicoBlaze ports: FW5-0918's (stage0/fw5-0918/picoblaze_ports.v,
 // which lists what FW5 changed from FW4) with three sets of registers gone:
@@ -15,9 +15,6 @@
 //   A0/A1  FW5's timer (pb_timer) is gone. OUTPUT A1 does nothing and
 //          INPUT A0 reads 0, so the program's dbg_putc, which waits
 //          while A0 bit 2 is set, never waits
-//
-// port_id_6b is a second copy of port_id[6] in the PicoBlaze, which the
-// in_port mux reads.
 //
 // Proven in the whole-design proof (stage0/tools/fw6-prove.sh). FW4's
 // description of the ports follows; the block it names is FW4's.
@@ -74,7 +71,6 @@ module picoblaze_ports (
     input rst_prev,                 // and its last value: low after high restarts the PicoBlaze
     // the core
     input [7:0] port_id,
-    input port_id_6b,               // the second copy of port_id[6] in the PicoBlaze
     input [7:0] out_port,
     input read_strobe,
     input write_strobe,
@@ -204,7 +200,7 @@ module picoblaze_ports (
     end
 
     // ---- the in_port mux, on the falling edge
-    wire [7:0] pid = {port_id[7], port_id_6b, port_id[5:0]};
+    wire [7:0] pid = port_id;
     always @(negedge clk_pb)
         if (pid == wb_adr_i) in_port <= {6'd0, sd_done, sd_done};
         else case (pid)
@@ -240,6 +236,5 @@ module picoblaze_ports (
         endcase
 
 `ifdef FORMAL
-    always @* env_pid: assume (port_id_6b == port_id[6]);
 `endif
 endmodule

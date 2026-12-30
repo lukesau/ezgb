@@ -1,16 +1,27 @@
-// FW7's memory side of an SD transfer: FW5-0918's
-// (stage0/fw5-0918/sd_mem_path.v, below), which FW6 also uses, with the way a
-// word gets from the filler to the pins made again:
+// FW7's memory side of an SD transfer (the release of 2026-12-25):
+// FW5-0918's (stage0/fw5-0918/sd_mem_path.v, below), which FW6 also uses,
+// with the way a word gets from the filler to the pins made again:
 //
 //   - the word and its whole address, the page included (adr_q[22:15]), are
-//     taken on the filler's acknowledge, on the write clock. FW6 takes the
-//     word and address bits 14:2 only, on a clock made from the start of the
-//     write (wr_start)
-//   - the sequencer is started by the acknowledge too, synchronously. FW6
-//     resets it asynchronously from wr_start
-//   - a word on another page than the last one waits 15 cycles of the write
+//     taken as the filler's write request rises (wr_start), on CLK2X. FW6
+//     takes the word and address bits 14:2 only, on a clock made from
+//     wr_start
+//   - the sequencer is started by wr_start too, synchronously. FW6 resets
+//     it asynchronously
+//   - a word on another page than the last one waits 15 cycles of the
 //     clock (306 ns) before its first byte, while the page goes out to
 //     the 74HC595
+//
+// Nothing holds the next word back during that wait: the filler takes a
+// word from the FIFO every 16 cycles, so in a run that crosses a page the
+// word after the first one of the new page restarts the sequencer before
+// the first one is written. A run of 64 sectors or fewer never gets there,
+// since its own address stays below bit 15 and the page comes from
+// load_addr, set between runs.
+//
+// LOAD_WAIT is the build EZ Flash sent on 2026-12-16: the word is taken on
+// the filler's acknowledge, and the filler (sd_fifo_filler.v) holds the
+// acknowledge until the last word is written. The mod builds with it.
 //
 // FW5-0918's memory side of an SD transfer: the FW4 module
 // (stage0/fw4/rtl/sd_mem_path.v, which says what each part does) with the Game
@@ -40,7 +51,10 @@ module sd_mem_path (
     input clk_sys4,
     // the filler
     input [22:2] wbm_adr_o,
+    input wbm_we_o,                 // the filler's write request: a word is waiting
+`ifdef LOAD_WAIT
     input wbm_ack_i,                // the filler's acknowledge: a word is taken
+`endif
     input [31:0] wbm_dat_o,         // the rx FIFO's read port (X3Y1 DOB)
     // the loader
     input [13:0] load_addr,
@@ -94,10 +108,21 @@ module sd_mem_path (
     assign buf_en = win_sel & !win_mode[1] & win_en;
     assign buf_we = buf_en & !wr_n;
 
-    // ---- the word and its whole address, taken on the acknowledge
+    // ---- the word and its whole address, taken as the write request rises
+    // (LOAD_WAIT: on the acknowledge)
+    reg we_q, we_qq;
+    always @(posedge clk_sys4) begin
+        we_q <= wbm_we_o;
+        we_qq <= we_q;
+    end
+`ifdef LOAD_WAIT
+    wire wr_start = wbm_ack_i;
+`else
+    wire wr_start = we_q & !we_qq;
+`endif
     reg [31:0] dat_q;
     always @(posedge clk_sys4)
-        if (wbm_ack_i) begin
+        if (wr_start) begin
             adr_q <= wbm_adr_o;
             dat_q <= wbm_dat_o;
         end
@@ -110,7 +135,7 @@ module sd_mem_path (
     wire page_same = (adr_q[22:15] | load_addr[13:6]) == (wbm_adr_o[22:15] | load_addr[13:6]);
     initial begin done = 1'b1; cnt = 4'd0; end
     always @(posedge clk_sys4)
-        if (wbm_ack_i) {done, cnt} <= page_same ? 5'd0 : 5'd17;
+        if (wr_start) {done, cnt} <= page_same ? 5'd0 : 5'd17;
         else if (!done | cnt != 4'd0) {done, cnt} <= {done, cnt} + 5'd1;
     initial byte_we_n = 1'b1;
     always @(posedge clk_sys4)

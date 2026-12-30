@@ -28,7 +28,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../.." && pwd)
-fw=${FW:-fw6}; n=fw6-1130; [ $fw = fw6 ] || n=$fw
+fw=${FW:-fw6}; n=fw6-1130; [ $fw = fw7 ] && n=fw7-1225
 exp=$(cd "${1:-$top/fpga/$n}" && pwd)
 W=${2:-$top/fpga/$n-nx}
 out=$W/top; lib=$top/stage0/lib; f6=${F6:-$top/stage0/$fw}
