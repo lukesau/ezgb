@@ -1282,6 +1282,20 @@ UINT8 LoadSAVE2SRAM(TCHAR *pfilename,UINT32 filesize)__banked
 		
 		hw_set_page(A000Address_TF);
 		res = f_open_bank(&gfil,currentpath_temp, FA_OPEN_EXISTING);
+
+		/* K1.07e: an empty save file counts as not there. As received, a
+		   file of 0 bytes was "read": nothing was copied, so the game ran on
+		   whatever the last game left in save RAM, with a size of 0 on record.
+		   mod: K1.07e also takes ANY save for missing while page $11 $A205
+		   is $5A (set when a game with no save is launched, cleared only by
+		   Save_new_SAVE). That byte belongs to the last launch and not to
+		   this game, and our stage1 backs saves up without clearing it, so
+		   it is not tested here, and it is cleared below. */
+		if((res == FR_OK) && (f_size(&gfil) == 0))
+		{
+			f_close_bank(&gfil);
+			res = FR_NO_FILE;
+		}
 		
 	  switch (m_iRAMSize)
 	  {
@@ -1389,6 +1403,8 @@ UINT8 LoadSAVE2SRAM(TCHAR *pfilename,UINT32 filesize)__banked
 		HW_BANK = SAVE_info_sram_bank;
 		hw_set_page(A000Address_SRAM);
 		*((volatile UINT8 *)(FlashBase_SRAM+0)) = 0xAA;
+		/* mod: K1.07e's new-save byte, never left set (see the open above) */
+		*((volatile UINT8 *)(FlashBase_SRAM+0x205)) = 0x00;
 		
 		*((volatile UINT8 *)(FlashBase_SRAM+1)) = savesize;
 		*((volatile UINT8 *)(FlashBase_SRAM+0xF)) = strlen8;
@@ -1865,6 +1881,16 @@ UINT8 Save_new_SAVE(TCHAR *pfilename,UINT32 filesize)
 			
 			if(f_close_bank(&gfil) != FR_OK) fail = 1;	/* close flushes the dir entry: a failure matters */
 		}
+
+	/* K1.07e: the save is on the card, so it is no longer a new one */
+	if(fail == 0)
+	{
+		HW_BANK = SAVE_info_sram_bank;
+		hw_set_page(A000Address_SRAM);
+		*((volatile UINT8 *)(FlashBase_SRAM+0x205)) = 0x00;
+		hw_set_page(A000Address_TF);
+		HW_BANK = 0;
+	}
 
 	return fail;
 }
