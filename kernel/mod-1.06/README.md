@@ -72,9 +72,9 @@ What stays in bank 0: the startup code and vectors, the bank call
 trampoline, the long arithmetic and memory routines, the drawing library,
 `Draw_Text`, `joypad`, the disk I/O and the `f_*_bank` wrappers.
 
-Both sizes boot and start a game in SameBoy. The 0918 mod runs at 16 banks
-on FW4 and FW5 carts with our stage1; stock stage1 with a kernel this
-size has not been tried, here or there.
+Both sizes boot and start a game in SameBoy. On a cart the 16 bank kernel
+loads under our stage1 on FW4, FW5 and FW6, and under stock FW6 stage1
+(2026-11-30), which is the same bytes as stock FW5-0918 stage1.
 
 ## Changes
 
