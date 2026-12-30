@@ -182,7 +182,7 @@ UINT8 Write_SD_sectors(UINT32 address,UINT8 count, UINT8* SDbuffer)__banked
 			}
 		}
 	}
-	delay(10);
+	/* K1.07e: the 10 ms wait after every written sector is gone */
 	hw_sd_control(0);
 	return 0;
 }
