@@ -1,0 +1,72 @@
+# MBC1 test
+
+A test ROM for [issue 22](https://github.com/lukesau/ezgb/issues/22). The
+[stack test](../stack-test/README.md) ran clean on the first Game Boy
+Color CPU (`CPU CGB`), and the reporter found that the unpatched games run
+there without a crash: only the color patches freeze. His patched Wario
+Land shows what the patch adds that no earlier test does:
+
+- it keeps the MBC1 header and grows from 512 KB to 1 MB;
+- it switches to double speed at boot;
+- it reaches its new banks by writing 1 to the upper bank register
+  (`ld [$4100], a`) right before a `call $4000`, from `rst $00` and from
+  bank 0, and writes 0 after the call;
+- its stack and variables are still in the cart's save RAM.
+
+```bash
+make            # mbc1test.gb, needs rgbds and Python 3
+make fault      # mbc1test-fault.gb, built to fail
+```
+
+It needs no special firmware.
+
+## What it does
+
+It is an MBC1 game of 1 MB with 8 KB of save RAM. Every bank from 1 to
+`$3F` has the same routine at `$4000` and its number at `$4080` (MBC1 has
+no bank `$20`: that is bank `$21`). The routine pushes and pops eight
+pairs of words and compares them, counts in save RAM, calls bank 0, and
+gives back its bank's number twice: from its code and from the byte it
+reads. With the stack at `$B000` there are three tests, in single speed
+(`1X`) and on a Game Boy Color in double speed (`2X`):
+
+| Row | Test |
+|---|---|
+| `BANK` | 4,096 calls, every bank in turn: the low bank register and then the upper one are written, the routine called, and both put back |
+| `HI` | 8,192 calls the way the game's `rst $00` makes them: the low bank stays 3, the upper register is set to 1 for the call and to 0 after it. Bank `$23` has to answer, and bank 3 has to be there again afterwards |
+| `INT` | 4,096 of the `HI` calls with the timer interrupt every 116 cycles. The handler counts in save RAM and in high RAM, and the counts are compared |
+| `CRASH` | jumps to nowhere: an unused byte of the ROM is `$FF`, which is a call to `$0038`, and that counts one against the test that was running and goes on with the next |
+
+Each count stops at `FF`. The first eight errors are listed:
+
+```
+K C ADDR EXPD READ
+B 1 0139 0039 003A
+H 2 0623 0003 0023
+```
+
+`K` is the row's first letter (`X` for a crash) and `C` the column. The
+low byte of `ADDR` is the bank and the high byte says what was wrong:
+
+| | |
+|---|---|
+| `01` | the routine that ran was another bank's |
+| `02` | the byte read in the bank was another bank's |
+| `03` | a push and pop in the bank did not match |
+| `04` | the registers kept on the stack came back wrong |
+| `05` | the count kept in save RAM is off (for `INT`: high RAM count and save RAM count) |
+| `06` | with the upper register 0 again, the byte read was not bank 3's |
+
+Then the value expected and the value read. For a crash `ADDR` is the
+test's number.
+
+The last line has the pass, the column and the test being run, so a
+freeze shows where it was. A pass takes about 13 seconds.
+
+## Checked
+
+In SameBoy the ROM runs with every count 0, and the build made to fail (a
+changed bank number on one turn of each loop, an extra count, a jump to
+`$0038`) lists each kind in both columns. Not run on a cart.
+
+The font is GBDK's 8px font (`stage1/font/font8.txt`).

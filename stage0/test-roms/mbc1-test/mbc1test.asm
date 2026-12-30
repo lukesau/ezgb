@@ -1,0 +1,838 @@
+; SPDX-License-Identifier: AGPL-3.0-only
+; Copyright (C) Luke Esau.
+;
+; MBC1 test for the EZ Flash Jr (README.md), for issue 22. A color patch of
+; an old game keeps the MBC1 header, grows to 1 MB, runs at double speed
+; with its stack in the cart's save RAM, and reaches its new banks by
+; writing the upper bank register at $4000-$5FFF right before a call. This
+; does the same in all 62 banks and checks what comes back.
+; An MBC1 game of 1 MB with 8 KB of save RAM.
+
+DEF rP1    EQU $FF00
+DEF rTIMA  EQU $FF05
+DEF rTMA   EQU $FF06
+DEF rTAC   EQU $FF07
+DEF rIF    EQU $FF0F
+DEF rLCDC  EQU $FF40
+DEF rLY    EQU $FF44
+DEF rDMA   EQU $FF46
+DEF rBGP   EQU $FF47
+DEF rKEY1  EQU $FF4D
+DEF rVBK   EQU $FF4F
+DEF rBCPS  EQU $FF68
+DEF rBCPD  EQU $FF69
+DEF rIE    EQU $FFFF
+
+DEF NREC EQU 8
+DEF NKIND EQU 4
+DEF NTEST EQU 3
+; the kinds of error, the rows of wCnt; the first four are the tests
+DEF K_BANK EQU 0
+DEF K_HI EQU 1
+DEF K_INT EQU 2
+DEF K_CRASH EQU 3
+; what was wrong, the high byte of ADDR; the low byte is the bank
+DEF E_CODE EQU 1            ; the routine that ran was another bank's
+DEF E_DATA EQU 2            ; the byte read in the bank was another bank's
+DEF E_PUSH EQU 3            ; a push and pop in the bank did not match
+DEF E_REGS EQU 4            ; the registers kept on the stack came back wrong
+DEF E_COUNT EQU 5           ; the count kept in save RAM is off
+DEF E_BACK EQU 6            ; with the upper bank 0 again, the low bank's byte
+DEF FARSUB EQU $4000           ; the routine, the same place in every bank
+DEF BANKID EQU $4080        ; the bank's number, in every bank
+
+DEF WSTACK EQU $DFF0        ; the stack between tests
+DEF STACKTOP EQU $B000      ; the stack in a test: save RAM
+DEF sOam EQU $AF00          ; the sprite table, under the stack
+DEF sBank EQU $A800
+DEF sVar EQU $A801
+DEF sTick EQU $A802
+
+SECTION "vars", HRAM
+hCgb:      db
+hPass:     dw
+hCol:      db
+hTest:     db
+hMap:      db
+hKind:     db
+hNRec:     db
+hRow:      db
+hCnt:      dw
+hTick:     db
+hSeed:     db
+hSp:       dw
+hAddr:     dw
+hExp:      dw
+hGot:      dw
+hT1:       db
+hT2:       db
+hT3:       db
+hT4:       db
+
+SECTION "wram", WRAM0[$C000]
+wLine:     ds 20
+SECTION "wcnt", WRAM0[$C020]
+wCnt:      ds NKIND * 2     ; per kind, per column, up to $FF
+SECTION "wrec", WRAM0[$C040]
+wRec:      ds NREC * 8      ; kind, column, address, expected, read
+
+; an unused byte of the ROM is $FF: a jump to nowhere lands here
+SECTION "rst38", ROM0[$0038]
+    jp Crash
+
+SECTION "timer", ROM0[$0050]
+    jp TimerInt
+
+SECTION "entry", ROM0[$0100]
+    nop
+    jp Start
+    ds $150 - @, 0
+
+SECTION "main", ROM0[$0150]
+Start:
+    di
+    ld sp, WSTACK
+    cp $11
+    ld a, 0
+    jr nz, .dmg
+    inc a
+.dmg
+    ldh [hCgb], a
+    xor a
+    ldh [rIE], a
+    ldh [rIF], a
+    ldh [hPass], a
+    ldh [hPass + 1], a
+    ldh [hNRec], a
+    ld a, $98
+    ldh [hMap], a
+    ; the screen: off in VBlank, font, map, colors, on
+.wv ldh a, [rLY]
+    cp 144
+    jr nz, .wv
+    xor a
+    ldh [rLCDC], a
+    ld hl, $8000
+    ld bc, $1800
+    call Clear
+    ld hl, Font
+    ld de, $8000 + $20 * 16
+    ld bc, FontEnd - Font
+.font
+    ld a, [hli]
+    ld [de], a
+    inc de
+    ld [de], a
+    inc de
+    dec bc
+    ld a, b
+    or c
+    jr nz, .font
+    ldh a, [hCgb]
+    or a
+    jr z, .map
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, $9800
+    ld bc, $0800
+    call Clear
+    xor a
+    ldh [rVBK], a
+    ld a, $80
+    ldh [rBCPS], a
+    ld hl, Colors
+    ld b, 8
+.col
+    ld a, [hli]
+    ldh [rBCPD], a
+    dec b
+    jr nz, .col
+.map
+    ld hl, $9800
+    ld bc, $0800
+    ld a, ' '
+    call Fill
+    ld a, $E4
+    ldh [rBGP], a
+    ld a, $91
+    ldh [rLCDC], a
+    ld hl, wCnt
+    ld bc, NKIND * 2
+    call Clear
+    ld hl, wRec
+    ld bc, NREC * 8
+    call Clear
+    ld hl, TxtTitle
+    xor a
+    call PutText
+    ld hl, TxtHead
+    ld a, 1
+    call PutText
+    ld hl, TxtRec
+    ld a, 8
+    call PutText
+    call Draw
+
+Pass:
+    xor a
+NextCol:
+    ldh [hCol], a
+    or a
+    jr z, .go
+    ldh a, [hCgb]       ; double speed needs a Game Boy Color
+    or a
+    jr z, EndPass
+.go
+    call SetSpeed
+    xor a
+NextTest:
+    ldh [hTest], a
+    ldh [hKind], a
+    call Progress
+    ld a, $0A
+    ld [$0000], a       ; save RAM on
+    ld a, 1
+    ld [$2100], a
+    xor a
+    ld [$4100], a
+    ldh a, [hTest]
+    or a
+    jp z, TestBank
+    dec a
+    jp z, TestHi
+    jp TestInt
+
+; Where a test ends, and where Crash comes back to.
+AfterTest:
+    di
+    ld sp, WSTACK
+    xor a
+    ld [$4100], a
+    ldh [rTAC], a
+    ldh [rIE], a
+    ldh [rIF], a
+    inc a
+    ld [$2100], a
+    call Draw
+    ldh a, [hTest]
+    inc a
+    cp NTEST
+    jr nz, NextTest
+    ldh a, [hCol]
+    inc a
+    cp 2
+    jr nz, NextCol
+EndPass:
+    xor a
+    ldh [hCol], a
+    call SetSpeed       ; back to single speed
+    ld hl, hPass
+    inc [hl]
+    jr nz, .nc
+    inc hl
+    inc [hl]
+.nc call Draw
+    jr Pass
+
+; A jump to nowhere: counted against the test that was running.
+Crash:
+    di
+    ld sp, WSTACK
+    xor a
+    ld [$4100], a
+    ldh [hAddr], a
+    ldh [hExp], a
+    ldh [hExp + 1], a
+    ldh [hGot], a
+    ldh [hGot + 1], a
+    ldh a, [hTest]
+    ldh [hAddr + 1], a
+    ld a, K_CRASH
+    ldh [hKind], a
+    call Record
+    jp AfterTest
+
+; Single speed for column 0, double for column 1.
+SetSpeed:
+    ldh a, [hCgb]
+    or a
+    ret z
+    ldh a, [rKEY1]
+    rlca
+    and 1
+    ld b, a
+    ldh a, [hCol]
+    and 1
+    cp b
+    ret z
+    ld a, $30
+    ldh [rP1], a
+    ld a, 1
+    ldh [rKEY1], a
+    stop
+    ret
+
+; ---- the tests. They are jumped to and end at AfterTest: the stack is in
+; save RAM while they run.
+
+; An error: hAddr, hExp and hGot are set. Counts it from the work RAM
+; stack, comes back to the save RAM one and goes on at \1. Keeps bc, de.
+MACRO REC
+    di
+    ld hl, sp + 0
+    ld a, h
+    ldh [hSp], a
+    ld a, l
+    ldh [hSp + 1], a
+    ld sp, WSTACK
+    call Record
+    ldh a, [hSp]
+    ld h, a
+    ldh a, [hSp + 1]
+    ld l, a
+    ld sp, hl
+    ldh a, [hTest]
+    cp K_INT
+    jr nz, .x\@
+    ei
+.x\@
+    jp \1
+ENDM
+
+; Error \1 in bank c: expected \2, read the byte at \3; goes on at \4.
+MACRO BAD
+    ld a, \1
+    ldh [hAddr], a
+    ld a, c
+    ldh [hAddr + 1], a
+    xor a
+    ldh [hExp], a
+    ldh [hGot], a
+    ld a, \2
+    ldh [hExp + 1], a
+    ldh a, [\3]
+    ldh [hGot + 1], a
+    REC \4
+ENDM
+
+; In the build made to fail: changes hT1 on one turn of the loop.
+MACRO FAULTT
+IF DEF(FAULT)
+    ldh a, [hCnt]
+    cp $77
+    jr nz, .nf\@
+    ldh a, [hCnt + 1]
+    cp $03
+    jr nz, .nf\@
+    ld hl, hT1
+    inc [hl]
+.nf\@
+ENDC
+ENDM
+
+; What the routine gave back, kept where the checks can read it.
+MACRO KEEP
+    ldh [hT1], a
+    ld a, l
+    ldh [hT2], a
+    ld a, h
+    ldh [hT3], a
+ENDM
+
+; Every bank called in turn, $1000 calls. The low bank register and then
+; the upper one are written, the routine at $4000 called, and both put
+; back. The routine pushes and pops in the bank, counts in save RAM, calls
+; bank 0 and gives back its bank's number twice: from its code and from a
+; byte it reads.
+TestBank:
+    ld sp, STACKTOP
+    xor a
+    ld [sVar], a
+    ldh [hCnt], a
+    ld a, $10
+    ldh [hCnt + 1], a
+    ld c, 1
+.l  ld a, c
+    cpl
+    ld d, a
+    ld e, c
+    ld a, c
+    and $1F
+    ld [$2100], a
+    ld a, c
+    rlca
+    rlca
+    rlca
+    and 1
+    ld [$4100], a
+    call FARSUB
+    KEEP
+    xor a
+    ld [$4100], a
+    inc a
+    ld [$2100], a
+    FAULTT
+    ldh a, [hT1]
+    cp c
+    jp nz, .bcode
+.r1 ldh a, [hT2]
+    cp c
+    jp nz, .bdata
+.r2 ldh a, [hT3]
+    or a
+    jp nz, .bpush
+.r3 ld a, d
+    cpl
+    cp e
+    jp nz, .bregs
+    cp c
+    jp nz, .bregs
+.r4 inc c
+    ld a, c
+    cp $20              ; MBC1 has no bank $20: it would be $21
+    jr nz, .n1
+    inc c
+.n1 ld a, c
+    cp $40
+    jr nz, .n2
+    ld c, 1
+.n2 ld hl, hCnt
+    dec [hl]
+    jp nz, .l
+    inc hl
+    dec [hl]
+    jp nz, .l
+    ld c, 0
+    ld a, [sVar]        ; $1000 counts: 0 again
+    ldh [hT1], a
+    or a
+    jp z, AfterTest
+    BAD E_COUNT, 0, hT1, AfterTest
+.bcode
+    BAD E_CODE, c, hT1, .r1
+.bdata
+    BAD E_DATA, c, hT2, .r2
+.bpush
+    BAD E_PUSH, 0, hT3, .r3
+.bregs
+    ld a, e
+    ldh [hT3], a
+    BAD E_REGS, c, hT3, .r4
+
+; The upper bank register alone, the way the patched game's rst $00 does
+; it: the low bank stays 3, the upper one is set for the call and cleared
+; after it. \1 times $100 calls. Bank $23 has to answer, and bank 3 has to
+; be back afterwards.
+MACRO HILOOP
+    xor a
+    ld [sVar], a
+    ldh [hCnt], a
+    ld a, \1
+    ldh [hCnt + 1], a
+    ld a, 3
+    ld [$2100], a
+    ld c, $23
+.l  ld a, c
+    cpl
+    ld d, a
+    ld e, c
+    push af
+    ld a, 1
+    ld [$4100], a
+    call FARSUB
+    KEEP
+    ld a, 0
+    ld [$4100], a
+    pop af
+    ld a, [BANKID]      ; bank 3 again
+    ldh [hT4], a
+    FAULTT
+    ldh a, [hT1]
+    cp c
+    jp nz, .bcode
+.r1 ldh a, [hT2]
+    cp c
+    jp nz, .bdata
+.r2 ldh a, [hT3]
+    or a
+    jp nz, .bpush
+.r3 ld a, d
+    cpl
+    cp e
+    jp nz, .bregs
+    cp c
+    jp nz, .bregs
+.r4 ldh a, [hT4]
+    cp 3
+    jp nz, .bback
+.r5 ld hl, hCnt
+    dec [hl]
+    jp nz, .l
+    inc hl
+    dec [hl]
+    jp nz, .l
+    jp .end
+.bcode
+    BAD E_CODE, c, hT1, .r1
+.bdata
+    BAD E_DATA, c, hT2, .r2
+.bpush
+    BAD E_PUSH, 0, hT3, .r3
+.bregs
+    ld a, e
+    ldh [hT3], a
+    BAD E_REGS, c, hT3, .r4
+.bback
+    BAD E_BACK, 3, hT4, .r5
+.end
+ENDM
+
+TestHi:
+    ld sp, STACKTOP
+    HILOOP $20
+IF DEF(FAULT)
+    rst $38
+ENDC
+    jp AfterTest
+
+; The same with the timer interrupt every 116 cycles. Its handler counts in
+; save RAM and in high RAM; the two counts are compared at the end.
+TestInt:
+    ld sp, STACKTOP
+    xor a
+    ld [sTick], a
+    ldh [hTick], a
+    ldh [rIF], a
+    ld a, $E3
+    ldh [rTMA], a
+    ldh [rTIMA], a
+    ld a, $05
+    ldh [rTAC], a
+    ld a, $04
+    ldh [rIE], a
+    ei
+    HILOOP $10
+    di
+    ld c, $23
+    ld a, [sTick]
+    ldh [hT1], a
+    ld b, a
+    ldh a, [hTick]
+IF DEF(FAULT)
+    inc a
+ENDC
+    cp b
+    jp z, AfterTest
+    ld b, a
+    BAD E_COUNT, b, hT1, AfterTest
+
+TimerInt:
+    push af
+    push hl
+    ld hl, sTick
+    inc [hl]
+    ld hl, hTick
+    inc [hl]
+    pop hl
+    pop af
+    reti
+
+Leaf:
+    push hl
+    pop hl
+    ret
+
+; ---- counting and the screen, from the work RAM stack
+
+; An error of hKind: hAddr, hExp, hGot. Keeps bc and de.
+Record:
+    ldh a, [hKind]
+    add a
+    ld l, a
+    ldh a, [hCol]
+    add l
+    add LOW(wCnt)
+    ld l, a
+    ld h, HIGH(wCnt)
+    inc [hl]
+    jr nz, .c
+    dec [hl]
+.c  ldh a, [hNRec]
+    cp NREC
+    ret nc
+    ld l, a
+    inc a
+    ldh [hNRec], a
+    ld a, l
+    add a
+    add a
+    add a
+    add LOW(wRec)
+    ld l, a
+    ld h, HIGH(wRec)
+    ldh a, [hKind]
+    ld [hli], a
+    ldh a, [hCol]
+    ld [hli], a
+    ldh a, [hAddr]
+    ld [hli], a
+    ldh a, [hAddr + 1]
+    ld [hli], a
+    ldh a, [hExp]
+    ld [hli], a
+    ldh a, [hExp + 1]
+    ld [hli], a
+    ldh a, [hGot]
+    ld [hli], a
+    ldh a, [hGot + 1]
+    ld [hl], a
+    ret
+
+; The last line: the pass, the column and the test being run.
+Progress:
+    ld hl, TxtPass
+    ld de, wLine
+    ld b, 20
+.c  ld a, [hli]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .c
+    ld de, wLine + 5
+    ldh a, [hPass + 1]
+    call Hex2
+    ldh a, [hPass]
+    call Hex2
+    ld de, wLine + 12
+    ldh a, [hCol]
+    inc a
+    call Hex1
+    ld de, wLine + 16
+    ldh a, [hTest]
+    inc a
+    call Hex1
+    ld a, 17
+    jp PutLine
+
+Blank:
+    ld hl, wLine
+    ld b, 20
+    ld a, ' '
+.b  ld [hli], a
+    dec b
+    jr nz, .b
+    ret
+
+; The counts and the errors kept.
+Draw:
+    xor a
+.row
+    ldh [hRow], a
+    call Blank
+    ldh a, [hRow]
+    ld c, a
+    add a
+    add c
+    add a               ; 6 characters a label
+    ld e, a
+    ld d, 0
+    ld hl, Labels
+    add hl, de
+    ld de, wLine
+    ld b, 6
+.lb ld a, [hli]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .lb
+    ldh a, [hRow]
+    add a
+    add LOW(wCnt)
+    ld l, a
+    ld h, HIGH(wCnt)
+    ld b, 2
+.cl inc de
+    ld a, [hli]
+    call Hex2
+    dec b
+    jr nz, .cl
+    ldh a, [hRow]
+    add 2
+    call PutLine
+    ldh a, [hRow]
+    inc a
+    cp NKIND
+    jr nz, .row
+    ; the errors
+    xor a
+.rec
+    ldh [hRow], a
+    ld b, a
+    ldh a, [hNRec]
+    cp b
+    ret z
+    call Blank
+    ldh a, [hRow]
+    add a
+    add a
+    add a
+    add LOW(wRec)
+    ld l, a
+    ld h, HIGH(wRec)
+    ld de, wLine
+    ld a, [hli]         ; kind
+    ld c, a
+    ld b, 0
+    push hl
+    ld hl, Kinds
+    add hl, bc
+    ld a, [hl]
+    pop hl
+    ld [de], a
+    inc de
+    inc de
+    ld a, [hli]         ; column
+    inc a
+    call Hex1
+    ld b, 3
+.w  inc de
+    ld a, [hli]
+    call Hex2
+    ld a, [hli]
+    call Hex2
+    dec b
+    jr nz, .w
+    ldh a, [hRow]
+    add 9
+    call PutLine
+    ldh a, [hRow]
+    inc a
+    cp NREC
+    jr nz, .rec
+    ret
+
+Clear:
+    xor a
+Fill:
+    ld d, a
+.l  ld a, d
+    ld [hli], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .l
+    ret
+
+; wLine to row a, in VBlank
+PutLine:
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ldh a, [hMap]
+    ld d, a
+    ld e, 0
+    add hl, de
+    ld de, wLine
+.w  ldh a, [rLY]
+    cp 144
+    jr nz, .w
+    ld b, 20
+.c  ld a, [de]
+    ld [hli], a
+    inc de
+    dec b
+    jr nz, .c
+    ret
+
+; the 20 characters at hl to row a
+PutText:
+    push af
+    ld de, wLine
+    ld b, 20
+.c  ld a, [hli]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .c
+    pop af
+    jr PutLine
+
+Hex2:
+    push af
+    swap a
+    call Hex1
+    pop af
+Hex1:
+    and $0F
+    add '0'
+    cp '9' + 1
+    jr c, .d
+    add 'A' - '9' - 1
+.d  ld [de], a
+    inc de
+    ret
+
+TxtTitle: db "MBC1 TEST 1.0       "
+TxtHead:  db "       1X 2X        "
+TxtRec:   db "K C ADDR EXPD READ  "
+TxtPass:  db "PASS 0000  C0  T0   "
+Labels:   db "BANK  ", "HI    ", "INT   ", "CRASH "
+Kinds:    db "BHIX"
+Colors:   db $FF, $7F, $FF, $7F, $00, $00, $00, $00
+
+Font:
+INCLUDE "font.inc"
+FontEnd:
+
+; The routine, in every bank. Gives back a = the bank from its code, l =
+; the bank from the byte at BANKID, h = 0 or 1 when a push and pop in the
+; bank did not match. Keeps bc and de, on the stack.
+FOR N, 1, 64
+SECTION "bank{d:N}", ROMX[FARSUB], BANK[N]
+Sub{d:N}:
+    push bc
+    push de
+    ld hl, sVar
+    inc [hl]
+    ld b, 8
+.l  push bc
+    push de
+    pop hl
+    ld a, h
+    cp d
+    jr nz, .bad1
+    ld a, l
+    cp e
+    jr nz, .bad1
+    pop hl
+    ld a, h
+    cp b
+    jr nz, .bad2
+    ld a, l
+    cp c
+    jr nz, .bad2
+    inc e
+    dec d
+    dec b
+    jr nz, .l
+    call Leaf
+    ld h, 0
+.out
+    pop de
+    pop bc
+    ld a, [BANKID]
+    ld l, a
+    ld a, N
+    ret
+.bad1
+    pop hl
+.bad2
+    ld h, 1
+    jr .out
+    ds BANKID - @, $FF
+    db N
+ENDR

@@ -1,0 +1,28 @@
+# The MBC1 test ROM (README.md). Needs rgbds and Python 3.
+#
+#   make            mbc1test.gb
+#   make fault      mbc1test-fault.gb, built to fail
+#   make clean
+
+FONT := ../../../stage1/font/font8.txt
+
+all: mbc1test.gb
+fault: mbc1test-fault.gb
+
+font.inc: $(FONT) ../page-switch/mkfont.py
+	python3 ../page-switch/mkfont.py $(FONT) $@
+
+mbc1test.gb: mbc1test.asm font.inc
+	rgbasm -o mbc1test.o mbc1test.asm
+	rgblink -p 0xFF -o $@ -n mbc1test.sym mbc1test.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t MBC1TEST $@
+
+mbc1test-fault.gb: mbc1test.asm font.inc
+	rgbasm -D FAULT -o mbc1test-fault.o mbc1test.asm
+	rgblink -p 0xFF -o $@ mbc1test-fault.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t MBC1TEST $@
+
+clean:
+	rm -f *.o *.gb *.sym font.inc
+
+.PHONY: all fault clean
