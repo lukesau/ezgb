@@ -330,3 +330,32 @@ This would account for the earlier results: a byte that stays wrong until
 the game is loaded again, values that are no bank's number, crashes at the
 same place each pass, and a freeze.
 
+## The cause test
+
+`make` also builds `causetest.gb` (`make fault`: `causetest-fault.gb`), an
+MBC1 game from the same source. It asks which activity changes the game in
+the cart's memory. Each row does one thing `$4000` times and then runs the
+ROM check. A byte found wrong is remembered (up to 255 of them), so a row
+counts only the bytes that went wrong since the check before it:
+
+| Row | Before the check |
+|---|---|
+| `IDLE` | nothing; in the `2X` column this is the change to double speed |
+| `W2100` | 3 written to `$2100`, the value the low bank has |
+| `W4100` | 1 and 0 written to `$4100` |
+| `HRAM` | writes to high RAM |
+| `WRAM` | pushes and pops with the stack in work RAM |
+| `SAVE` | save RAM bytes at `$A900`, each write changing its byte |
+
+Between rows the test writes `$4100`, `$2100` and `$0000` once each and
+draws the screen; that is in every row, `IDLE` too. The check itself reads
+every bank, so it is also in every row.
+
+The list is as in the ROM check, with the row's letter first (`I` `2` `4`
+`H` `W` `S`). A change of bank 0's sum is a line with `ADDR 0000`. There is
+no `CRASH` row: a crash is an `X` line if the list has room.
+
+A pass takes about three minutes. In SameBoy every count is 0, and the
+build made to fail (nine wrong bytes that appear in the `W4100` row)
+counts 9 there once and nowhere after.
+

@@ -25,7 +25,9 @@ DEF rIE    EQU $FFFF
 
 DEF NREC EQU 8
 DEF NKIND EQU 6
-IF DEF(ROMCHECK)
+IF DEF(CAUSE)
+DEF NTEST EQU 6
+ELIF DEF(ROMCHECK)
 DEF NTEST EQU 2
 ELSE
 DEF NTEST EQU 5
@@ -36,7 +38,11 @@ DEF K_BANK EQU 1
 DEF K_HI EQU 2
 DEF K_INT EQU 3
 DEF K_PLAIN EQU 4
+IF DEF(CAUSE)
+DEF K_CRASH EQU 6            ; no row of its own there: only a line of the list
+ELSE
 DEF K_CRASH EQU 5
+ENDC
 ; what was wrong, the high byte of ADDR; the low byte is the bank
 DEF E_CODE EQU 1            ; the routine that ran was another bank's
 DEF E_DATA EQU 2            ; the byte read in the bank was another bank's
@@ -85,12 +91,17 @@ hSum:      dw
 hSumOk:    db
 hQuiet:    db              ; not 0: Record counts and lists nothing
 hVn:       db              ; wrong bytes listed in this bank
+hKN:       db              ; entries of wKnown
 ENDC
 
 SECTION "wram", WRAM0[$C000]
 wLine:     ds 20
 SECTION "wcnt", WRAM0[$C020]
 wCnt:      ds NKIND * 2     ; per kind, per column, up to $FF
+IF DEF(CAUSE)
+SECTION "wknown", WRAM0[$C100]
+wKnown:    ds 255 * 3       ; the wrong bytes already counted: bank, address
+ENDC
 SECTION "wrec", WRAM0[$C040]
 wRec:      ds NREC * 8      ; kind, column, address, expected, read
 
@@ -125,6 +136,9 @@ Start:
 IF DEF(ROMCHECK)
     ldh [hSumOk], a
     ldh [hQuiet], a
+ENDC
+IF DEF(CAUSE)
+    ldh [hKN], a
 ENDC
     ld a, $98
     ldh [hMap], a
@@ -219,6 +233,9 @@ NextTest:
     ld [$4100], a
 IF DEF(REGTEST)
     jp TestReg
+ENDC
+IF DEF(CAUSE)
+    jp TestCause
 ENDC
 IF DEF(ROMCHECK)
     ldh a, [hTest]
@@ -689,6 +706,56 @@ IF DEF(ROMCHECK)
 ; the value expected, and two reads of it. Then bank 0 is summed and the sum
 ; compared with the first one taken.
 VRec:                       ; hl the address, c the bank, b the value expected
+IF DEF(CAUSE)
+    ; a byte found wrong before is not counted again: the count of a row
+    ; is what went wrong since the check before it
+    push de
+    push bc
+    ld de, wKnown
+    ldh a, [hKN]
+    or a
+    jr z, .new
+    ld b, a
+.s  push de
+    ld a, [de]
+    cp c
+    jr nz, .no
+    inc de
+    ld a, [de]
+    cp h
+    jr nz, .no
+    inc de
+    ld a, [de]
+    cp l
+    jr nz, .no
+    pop de
+    pop bc
+    pop de
+    ret
+.no pop de
+    inc de
+    inc de
+    inc de
+    dec b
+    jr nz, .s
+.new
+    ldh a, [hKN]
+    cp 255
+    jr z, .full
+    inc a
+    ldh [hKN], a
+    ld a, c
+    ld [de], a
+    inc de
+    ld a, h
+    ld [de], a
+    inc de
+    ld a, l
+    ld [de], a
+.full
+    pop bc
+    pop de
+ENDC
     ld a, h
     ldh [hAddr], a
     ld a, l
@@ -761,6 +828,11 @@ TestVerify:
     cp LOW(BANKID) + 1
     jr nz, .cmp
 IF DEF(FAULT)
+IF DEF(CAUSE)
+    ldh a, [hTest]
+    cp 2
+    jr nz, .fill
+ENDC
     ld a, c
     cp 5
     jr c, .fill
@@ -825,8 +897,15 @@ ENDC
 .sbad
     xor a
     ldh [hQuiet], a
+IF DEF(CAUSE)
+    ld a, d                 ; counted once: the new sum is the one to keep
+    ldh [hT1], a
+    ld a, e
+    ldh [hT2], a
+ELSE
     ld a, K_SUM
     ldh [hKind], a
+ENDC
     xor a
     ldh [hAddr], a
     ldh [hAddr + 1], a
@@ -838,7 +917,76 @@ ENDC
     ldh [hGot], a
     ld a, e
     ldh [hGot + 1], a
+IF DEF(CAUSE)
+    ldh a, [hT1]
+    ldh [hSum], a
+    ldh a, [hT2]
+    ldh [hSum + 1], a
+ENDC
     REC AfterTest
+
+IF DEF(CAUSE)
+; The cause test (causetest.gb): which activity changes the game in the
+; cart's memory. One kind of activity, then the ROM check; a row counts the
+; bytes found wrong that were right at the check before.
+TestCause:
+    ld sp, WSTACK2
+    ld a, 3
+    ld [$2100], a
+    ldh a, [hTest]
+    or a
+    jp z, TestVerify        ; IDLE: nothing (in 2X: the change of speed)
+    ld bc, $4000
+    dec a
+    jr z, .w2
+    dec a
+    jr z, .w4
+    dec a
+    jr z, .hr
+    dec a
+    jr z, .wr
+    ld hl, $A900            ; SAVE: save RAM bytes, each write changing its byte
+.sv ld a, [hl]
+    cpl
+    ld [hl], a
+    inc l
+    dec bc
+    ld a, b
+    or c
+    jr nz, .sv
+    jp TestVerify
+.w2 ld a, 3                 ; W2100: the low bank, the value it has
+    ld [$2100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .w2
+    jp TestVerify
+.w4 ld a, 1                 ; W4100: the upper bank to 1 and back
+    ld [$4100], a
+    xor a
+    ld [$4100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .w4
+    jp TestVerify
+.hr ld a, c                 ; HRAM: high RAM writes
+    ldh [hT3], a
+    ldh [hT4], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .hr
+    jp TestVerify
+.wr push bc                 ; WRAM: the stack in work RAM
+    pop de
+    dec bc
+    ld a, b
+    or c
+    jr nz, .wr
+    jp TestVerify
+ENDC
 ENDC
 
 IF DEF(REGTEST)
@@ -1206,7 +1354,9 @@ Hex1:
     inc de
     ret
 
-IF DEF(ROMCHECK)
+IF DEF(CAUSE)
+TxtTitle: db "CAUSE TEST 1.0      "
+ELIF DEF(ROMCHECK)
 TxtTitle: db "ROM CHECK 1.1       "
 ELIF DEF(REGTEST)
 TxtTitle: db "REGISTER TEST 1.0   "
@@ -1218,7 +1368,10 @@ ENDC
 TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
-IF DEF(ROMCHECK)
+IF DEF(CAUSE)
+Labels:   db "IDLE  ", "W2100 ", "W4100 ", "HRAM  ", "WRAM  ", "SAVE  "
+Kinds:    db "I24HWSX"
+ELIF DEF(ROMCHECK)
 Labels:   db "READ  ", "ROM   ", "BANK 0", "      ", "      ", "CRASH "
 Kinds:    db "RVZ  X"
 ELIF DEF(REGTEST)
