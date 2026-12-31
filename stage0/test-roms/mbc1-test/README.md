@@ -293,3 +293,40 @@ What it does show:
 - `BANK 0` counts more errors than the test makes runs of that row. That is
   not explained.
 
+2026-12-31, version 1.1 on the `CPU CGB`, the same firmware. It froze in
+the second pass: `READ` `FF` and `FF`, `ROM` `93` and `93`, `BANK 0` and
+`CRASH` `00`.
+
+| Col | Bank | Address | Loaded | Read twice |
+|---|---|---|---|---|
+| 2X | `04` | `6803` | `FF` | `BF BF` |
+| 2X | `04` | `6806` | `FF` | `EF EF` |
+| 2X | `23` | `4000` | `C5` | `FF FF` |
+| 2X | `23` | `4001` | `D5` | `FF FF` |
+| 2X | `24` | `6813` | `FF` | `7F 7F` |
+| 2X | `24` | `6816` | `FF` | `BF BF` |
+| 1X | `04` | `6803` | `FF` | `BF BF` |
+| 1X | `04` | `6806` | `FF` | `EF EF` |
+
+So the game in U9 is changed while it runs:
+
+- The bytes are stored wrong. Each reads the same wrong value twice, and
+  the two in bank 4 read the same again a pass later in the other speed.
+- They are not bank number bytes, so this is not another bank answering.
+- The first run of the `ROM` row, in normal speed, was clean: what was
+  loaded was right. The damage came between that run and the first run in
+  double speed. Between them are the change to double speed and the `READ`
+  test in double speed.
+- A run of the row finds about 50 to 70 wrong bytes of the 1 MB.
+- Both kinds of change are there: one bit cleared in a byte of fill, and
+  code bytes that became `FF`.
+- `4000` and `4001` of bank `$23` are the first two instructions of that
+  bank's routine. This ROM never calls it.
+
+How U9 gets written is not known. The chip's write enable is shared with
+U4 (`mem_we_n`), and the logic only lowers it for a save RAM access.
+
+This would account for the earlier results: a byte that stays wrong until
+the game is loaded again, values that are no bank's number, crashes at the
+same place each pass, and a freeze.
+
