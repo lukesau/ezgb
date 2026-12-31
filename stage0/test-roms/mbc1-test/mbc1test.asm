@@ -83,6 +83,8 @@ hT4:       db
 IF DEF(ROMCHECK)
 hSum:      dw
 hSumOk:    db
+hQuiet:    db              ; not 0: Record counts and lists nothing
+hVn:       db              ; wrong bytes listed in this bank
 ENDC
 
 SECTION "wram", WRAM0[$C000]
@@ -122,6 +124,7 @@ Start:
     ldh [hNRec], a
 IF DEF(ROMCHECK)
     ldh [hSumOk], a
+    ldh [hQuiet], a
 ENDC
     ld a, $98
     ldh [hMap], a
@@ -279,6 +282,10 @@ Crash:
     ldh [hGot + 1], a
     ldh a, [hTest]
     ldh [hAddr + 1], a
+IF DEF(ROMCHECK)
+    xor a
+    ldh [hQuiet], a
+ENDC
     ld a, K_CRASH
     ldh [hKind], a
     call Record
@@ -615,6 +622,10 @@ MACRO CMP4
 ENDM
 TestRead:
     ld sp, WSTACK2
+IF DEF(ROMCHECK)
+    ld a, 1                 ; counted, not listed: the list is for the ROM rows
+    ldh [hQuiet], a
+ENDC
     xor a
     ldh [hCnt], a
     ld a, $20
@@ -690,6 +701,15 @@ VRec:                       ; hl the address, c the bank, b the value expected
     ldh [hGot], a
     ld a, [hl]
     ldh [hGot + 1], a
+    ldh a, [hVn]            ; two lines a bank, the rest only counted
+    cp 2
+    ld a, 1
+    jr nc, .q
+    ldh a, [hVn]
+    inc a
+    ldh [hVn], a
+    xor a
+.q  ldh [hQuiet], a
     push hl
     REC .x
 .x  pop hl
@@ -699,6 +719,8 @@ TestVerify:
     ld sp, WSTACK2
     ld c, 1
 .bank
+    xor a
+    ldh [hVn], a
     ld a, c
     and $1F
     ld [$2100], a
@@ -741,9 +763,17 @@ TestVerify:
 IF DEF(FAULT)
     ld a, c
     cp 5
-    jr nz, .fill
+    jr c, .fill
+    cp 8
+    jr nc, .fill
     ld b, $FF
     ld hl, $5123
+    call VRec
+    inc hl
+    ld b, $FF
+    call VRec
+    inc hl
+    ld b, $FF
     call VRec
     ld hl, BANKID + 1
 ENDC
@@ -793,6 +823,8 @@ ENDC
     cp e
     jp z, AfterTest
 .sbad
+    xor a
+    ldh [hQuiet], a
     ld a, K_SUM
     ldh [hKind], a
     xor a
@@ -949,7 +981,13 @@ Record:
     inc [hl]
     jr nz, .c
     dec [hl]
-.c  ldh a, [hNRec]
+.c
+IF DEF(ROMCHECK)
+    ldh a, [hQuiet]
+    or a
+    ret nz
+ENDC
+    ldh a, [hNRec]
     cp NREC
     ret nc
     ld l, a
@@ -1169,7 +1207,7 @@ Hex1:
     ret
 
 IF DEF(ROMCHECK)
-TxtTitle: db "ROM CHECK 1.0       "
+TxtTitle: db "ROM CHECK 1.1       "
 ELIF DEF(REGTEST)
 TxtTitle: db "REGISTER TEST 1.0   "
 ELIF DEF(MBC5)

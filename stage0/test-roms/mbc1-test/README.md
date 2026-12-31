@@ -257,6 +257,10 @@ memory is still what was loaded. Each pass, in both speeds:
 | `ROM` | every bank from 1 to `$3F` selected and all `$4000` bytes compared with what the source puts there |
 | `BANK 0` | bank 0 summed and compared with the first sum taken (listed as `Z`, the sums in `EXPD` and `READ`) |
 
+Only the `ROM` and `BANK 0` rows are listed, and at most two bytes of a
+bank each run, so the eight lines can show more than one bank (version 1.1;
+in 1.0 the `READ` errors came first and filled the list).
+
 A `V` line is one wrong byte: `ADDR` its address, `EXPD` the bank and the
 value expected, `READ` two more reads of it. A byte that reads the same
 wrong value both times is stored wrong. The banks all hold the same bytes
@@ -265,4 +269,27 @@ bytes (`4047`, `4069`, `4080`) and another bank's number.
 
 A pass takes about 25 seconds. In SameBoy every count is 0, and the build
 made to fail lists a `V` line.
+
+2026-12-30, version 1.0 on the `CPU CGB`, the same firmware, 7 passes:
+`READ` `FF` and `FF`, `ROM` `FF` and `FF`, `BANK 0` `07` and `10`, `CRASH`
+`00`. The list is eight `READ` lines, all in double speed and all with the
+upper bank 1: the four reads at `$4080` were `AE AE AE AE` (once `AE FF AE
+AE`) where `23` belongs. No `V` line fit in the list, so which bytes are
+wrong, and whether they stay wrong, is not answered. That is what 1.1 is
+for.
+
+What it does show:
+
+- The `ROM` row fails, so what the banks give is not what was loaded, in
+  some bank and at some time.
+- The first eight errors of the whole run are in double speed. The normal
+  speed column runs first, so its first run of both rows was clean. The
+  register test and the MBC1 test 1.2 began the same way. Once it starts,
+  the normal speed column fails too.
+- With the upper bank 0 again the reads were right on those turns: bank 3
+  answers, bank `$23` does not.
+- The wrong value was `AF` in the register test and `AE` here, the same
+  place in two ROMs that have the same bytes there.
+- `BANK 0` counts more errors than the test makes runs of that row. That is
+  not explained.
 
