@@ -398,3 +398,54 @@ All eight lines are from `W4100` in double speed:
 - Not answered: whether it is the write to `$4000-$5FFF` or the page
   change that follows it. In 1.0 the `$2100` writes did not change the
   page and the `$4100` writes did. 1.1 has both ways round.
+
+2026-12-31, version 1.1 on the `CPU CGB`, the same firmware, two runs. The
+first froze in the last row of the `2X` column; the second finished a pass.
+Normal speed was `00` in every row both times.
+
+| Row, `2X` | First run | Second run |
+|---|---|---|
+| `W0100` | 00 | 00 |
+| `W21 T` | 00 | 00 |
+| `W6100` | 32 | FF |
+| `RAM` | 00 | C3 |
+| `W4100` | 00 | FF |
+| `W41 T` | froze | FF |
+
+The lines, all in double speed (the first three are the first run):
+
+| Row | Bank | Address | Loaded | Read twice |
+|---|---|---|---|---|
+| `6` | `01` | `6031` | `FF` | `DF DF` |
+| `6` | `03` | `400D` | `20` | `A0 A0` |
+| `6` | `03` | `4036` | `FF` | `EF EF` |
+| `6` | `01` | `6031` | `FF` | `DF DF` |
+| `6` | `02` | `60B6` | `FF` | `EF EF` |
+| `6` | `02` | `60D8` | `FF` | `FD FD` |
+| `6` | `03` | `6001` | `FF` | `3B 3B` |
+| `6` | `03` | `6002` | `FF` | `BF BF` |
+| `R` | `03` | `6117` | `FF` | `A1 A1` |
+| `R` | `03` | `6118` | `FF` | `98 98` |
+| `4` | `01` | `403D` | `EF` | `FF FF` |
+
+- The page change is not the cause: `W21 T` changes the page as often as
+  `W41 T` and nothing went wrong, twice.
+- A write to `$6100` of the value the register already has does the
+  damage, in double speed only. Nothing in the cart changes on such a
+  write, so it is the write cycle itself.
+- In the second run the rows after `W6100` say nothing (the 255 remembered
+  bytes were used up). In the first run they do: `RAM` and `W4100` (the
+  unchanged value) were clean.
+- Most of the wrong bytes are near the address written: `60xx` and `61xx`
+  for the `$6100` writes here, `40xx` for the `$4100` writes of 1.0. Bank 3
+  was selected; banks 1 and 2 differ from it in one address bit each.
+- `01:6031` went wrong in both runs with the same value.
+
+So U9 takes a short write at about the address of the Game Boy's write.
+The write enable is one pin for U4 and U9 (`mem_we_n`), made from A15, A14,
+A13 and `/WR` with no clock; U9's select (`mem_ce9_n`) is A15. On this
+console in double speed the address lines seem to move while `/WR` is still
+low, so that the two overlap for a moment. Which lines, and in which order,
+is not known: `$6100` (A13 high) did it alone, `$4100` (A13 low) did not
+in one run, yet in 1.0 `$4100` writes of 1 and 0 did.
+
