@@ -86,6 +86,7 @@ w=$repo/fpga/ise/$fw-$stage1
 if [ -n "${WE_HOLD:-}" ]; then w=$w-hold$WE_HOLD; hold="$hold --we-hold $WE_HOLD"; prove=0; fi
 if [ -n "${WE_SETUP:-}" ]; then w=$w-setup$WE_SETUP; hold="$hold --we-setup $WE_SETUP"; prove=0; fi
 if [ -n "${WE_DELAY:-}" ]; then w=$w-delay$WE_DELAY; hold="$hold --we-delay $WE_DELAY"; prove=0; fi   # WE_DELAY=<n>: the issue 22 fix (psram_ctrl.v WE_DELAY)
+if [ -n "${WE_SEL:-}" ]; then w=$w-sel$WE_SEL; hold="$hold --we-sel $WE_SEL"; prove=0; fi   # WE_SEL=<n>: with WE_DELAY, the select-first gate (psram_ctrl.v WE_SEL), a test
 if [ -n "${WR_MEAS:-}" ]; then w=$w-meas; hold="$hold --wr-meas"; prove=0; fi   # the write timing measurement (stage0/fw7/wr_meas.v)
 if [ -n "${D_DRIVE:-}" ]; then w=$w-d$D_DRIVE; hold="$hold --d-drive $D_DRIVE"; prove=0; fi   # D_DRIVE=<mA>: the Game Boy data pads' drive (mkise.py --d-drive), a test
 if [ -n "${WE_PULSE:-}" ]; then w=$w-we$WE_PULSE; hold="$hold --we-pulse $WE_PULSE"; prove=0; fi

@@ -304,13 +304,31 @@ module psram_ctrl (
     reg [`WE_DELAY:0] we_dl;
     initial we_dl = 0;
     always @(posedge clk_fx) we_dl <= {we_dl[`WE_DELAY-1:0], !wr_n};
+`ifdef WE_SEL
+    // The second part (stage0/test-roms/mbc1-test/README.md): the write
+    // also waits until the address has been a U4 access for WE_SEL - 1 to
+    // WE_SEL cycles of clk_fx. mem_we_n is one pin for U4 and U9, and
+    // we_gb is plain logic on A15, A14, A13 and /WR. On the CPU CGB in
+    // double speed a write to $4000-$7FFF changed bytes of the game in
+    // U9, near the address written: the address lines move while /WR is
+    // still low, the address is a U4 access for a moment, and the write
+    // enable opens while U9 is still selected. A match that short no
+    // longer opens it.
+    wire u4_sel = a15 & !flash_op & !n_save_u4;
+    reg [`WE_SEL-1:0] we_su;
+    initial we_su = 0;
+    always @(posedge clk_fx) we_su <= u4_sel ? {we_su[`WE_SEL-2:0], 1'b1} : 0;
+    wire we_sel_ok = we_su[`WE_SEL-1];
+`else
+    wire we_sel_ok = 1'b1;
+`endif
 `ifdef WE_DELAY_GAME
     // only in a game, the menu's writes as before: with the delay in the
     // menu too the kernel crashed after a while on every console
     // (2026-12-29, cause not found). The FW7 mod builds this form
-    wire we_gb_p = we_gb & (we_dl[`WE_DELAY] | kernel_mode);
+    wire we_gb_p = we_gb & (we_dl[`WE_DELAY] & we_sel_ok | kernel_mode);
 `else
-    wire we_gb_p = we_gb & we_dl[`WE_DELAY];
+    wire we_gb_p = we_gb & we_dl[`WE_DELAY] & we_sel_ok;
 `endif
 `elsif WR_MEAS
     wire we_gb_p = we_gb & meas_we_ok;
