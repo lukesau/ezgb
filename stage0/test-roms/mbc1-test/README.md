@@ -514,3 +514,57 @@ Boy write at all, so `W61 OF` says whether the write enable is the way in.
 bytes follow the address, `R6100` whether it takes a write. Letters in the
 list: `4` `O` `6` `F` `0` `R`.
 
+
+Result on the `CPU CGB` (2026-12-31, one pass, the firmware with the steady
+address wait):
+
+| Row | 1X | 2X |
+|---|---|---|
+| `W4100` | 00 | FF |
+| `W61 OF` | 00 | 0A |
+| `W6100` | 00 | FF |
+| `W61 FE` | 00 | 00 |
+| `W6000` | 00 | 00 |
+| `R6100` | 00 | 00 |
+
+The eight lines are all from `W4100` in double speed: `02:4001` `D5` read
+`F5`, `02:400D` `20` read `A8`, `03:4000` `C5` read `CD`, `03:4001` `D5`
+read `19`, `10:42BD` `FF` read `BF`, `10:43FF` `FF` read `7F`, `1C:5685`
+`FF` read `EF`, `1C:5687` `FF` read `FD`.
+
+What it says:
+
+- The save RAM being on matters a great deal but is not the whole of it:
+  with it off the same 8192 writes changed 10 bytes, with it on 255 or
+  more. The write enable cannot open for a Game Boy write with the save
+  RAM off, so some of the damage does not come through it.
+- The byte written matters: `$00` to `$6100` does it, `$FE` does not. Both
+  leave the mode bit as it was, so the logic is in the same state after
+  either. What differs is the data bus during the write.
+- `$6000` does not do it and `$6100` does. Either address bit 8 matters, or
+  the byte on the bus just before the write does: `ld [$6000], a` ends in
+  `$60` and `ld [$6100], a` in `$61`.
+- Reads alone do nothing.
+
+In the firmware the memory data pins are driven only while the write
+enable is low (their tristate is `mem_we_n`), so the data bus reaches the
+memory chips by no other way that is in the logic.
+
+### Cause test 1.3
+
+Save RAM on in every row, the mode bit left at 0:
+
+| Row | Before the check |
+|---|---|
+| `W61 00` | `$00` written to `$6100`, the known case |
+| `W61 F0` | `$F0` written to `$6100` |
+| `W61 0E` | `$0E` written to `$6100` |
+| `HL6100` | `$00` to `$6100` with `ld [hl], a` |
+| `HL6000` | `$00` to `$6000` with `ld [hl], a` |
+| `W4000` | `$00` written to `$4000` |
+
+`W61 F0` and `W61 0E` say which half of the byte has to be low. With
+`ld [hl], a` the byte on the bus before the write is the opcode (`$77`) at
+both addresses, so `HL6100` and `HL6000` tell address bit 8 from the last
+byte read. `W4000` asks the same of the `$4000` range. Letters in the
+list: `0` `F` `E` `H` `L` `4`.

@@ -1000,33 +1000,24 @@ TestCause:
     ld bc, $1000
     ldh a, [hTest]
     or a
-    jr z, .w4
-    dec a
-    jr z, .of
-    dec a
     jr z, .w6
     dec a
-    jr z, .fe
+    jr z, .f0
     dec a
-    jr z, .w0
-.rd ld a, [$6100]           ; R6100: reads, no write
-    ld a, [$6100]
-    dec bc
-    ld a, b
-    or c
-    jr nz, .rd
-    jp TestVerify
-.w4 xor a                   ; W4100: the upper bank, the value it has
-    ld [$4100], a
-    ld [$4100], a
+    jr z, .e0
+    dec a
+    jr z, .h1
+    dec a
+    jr z, .h0
+.w4 xor a                   ; W4000: the upper bank at $4000
+    ld [$4000], a
+    ld [$4000], a
     dec bc
     ld a, b
     or c
     jr nz, .w4
     jp TestVerify
-.of xor a                   ; W61 OF: as W6100 with the save RAM off
-    ld [$0000], a
-.w6 xor a                   ; W6100: the mode, the value it has
+.w6 xor a                   ; W61 00: the mode, the value it has
     ld [$6100], a
     ld [$6100], a
     dec bc
@@ -1034,21 +1025,32 @@ TestCause:
     or c
     jr nz, .w6
     jp TestVerify
-.fe ld a, $FE               ; W61 FE: the same with the other bits set
+.f0 ld a, $F0               ; W61 F0: the same with the upper four bits set
     ld [$6100], a
     ld [$6100], a
     dec bc
     ld a, b
     or c
-    jr nz, .fe
+    jr nz, .f0
     jp TestVerify
-.w0 xor a                   ; W6000: the same at $6000
-    ld [$6000], a
-    ld [$6000], a
+.e0 ld a, $0E               ; W61 0E: the same with bits 1 to 3 set
+    ld [$6100], a
+    ld [$6100], a
     dec bc
     ld a, b
     or c
-    jr nz, .w0
+    jr nz, .e0
+    jp TestVerify
+.h1 ld hl, $6100            ; HL6100: 0 through hl, so the byte on the bus
+    jr .hl                  ; before the write is the opcode and not $61
+.h0 ld hl, $6000            ; HL6000: the same at $6000
+.hl xor a
+    ld [hl], a
+    ld [hl], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .hl
     jp TestVerify
 ENDC
 ENDC
@@ -1419,7 +1421,7 @@ Hex1:
     ret
 
 IF DEF(CAUSE)
-TxtTitle: db "CAUSE TEST 1.2      "
+TxtTitle: db "CAUSE TEST 1.3      "
 ELIF DEF(ROMCHECK)
 TxtTitle: db "ROM CHECK 1.1       "
 ELIF DEF(REGTEST)
@@ -1433,8 +1435,8 @@ TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
 IF DEF(CAUSE)
-Labels:   db "W4100 ", "W61 OF", "W6100 ", "W61 FE", "W6000 ", "R6100 "
-Kinds:    db "4O6F0RX"
+Labels:   db "W61 00", "W61 F0", "W61 0E", "HL6100", "HL6000", "W4000 "
+Kinds:    db "0FEHL4X"
 ELIF DEF(ROMCHECK)
 Labels:   db "READ  ", "ROM   ", "BANK 0", "      ", "      ", "CRASH "
 Kinds:    db "RVZ  X"
