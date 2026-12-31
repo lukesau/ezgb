@@ -449,3 +449,29 @@ low, so that the two overlap for a moment. Which lines, and in which order,
 is not known: `$6100` (A13 high) did it alone, `$4100` (A13 low) did not
 in one run, yet in 1.0 `$4100` writes of 1 and 0 did.
 
+## The firmware test
+
+`WE_SEL=3` with the FW7 mod's `WE_DELAY` (`psram_ctrl.v`,
+`WE_SEL=3 stage0/tools/build-stage0.sh fw7`): in a game the write enable
+opens only once the address has been a U4 access for two to three cycles
+of the 81.8 MHz clock, about 24 to 37 ns. A match shorter than that cannot
+open it, whichever lines make it.
+
+In simulation (the netlists, no delays), a write to `$6100` or `$4100` at
+double speed whose address becomes `$A100` for a while before `/WR` rises,
+13 clock phases each:
+
+| The address is `$A100` for | The mod as it was | With `WE_SEL=3` |
+|---|---|---|
+| 2 to 20 ns | the write enable opens, 13 of 13 | never |
+| 26 ns | 13 of 13 | 3 of 13 |
+| 32 ns | 13 of 13 | 7 or 8 of 13 |
+| 38 ns and more | 13 of 13 | 13 of 13 |
+
+Save RAM writes with the console's times, both speeds, with and without
+A12 and A14 wrong for 25 ns after `/WR` falls: 104 of 104 read back right
+in both builds.
+
+Not run on a cart yet, and not proven to be the cause: the simulation shows
+the gate does what it says, not that this is how U9 was written.
+
