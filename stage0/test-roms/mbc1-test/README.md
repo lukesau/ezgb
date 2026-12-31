@@ -334,28 +334,67 @@ same place each pass, and a freeze.
 
 `make` also builds `causetest.gb` (`make fault`: `causetest-fault.gb`), an
 MBC1 game from the same source. It asks which activity changes the game in
-the cart's memory. Each row does one thing `$4000` times and then runs the
+the cart's memory. Each row does one thing `$1000` times and then runs the
 ROM check. A byte found wrong is remembered (up to 255 of them), so a row
-counts only the bytes that went wrong since the check before it:
+counts only the bytes that went wrong since the check before it. Once 255
+are remembered the rows after that count old ones again, so the rows that
+are known to do damage come last (version 1.1):
 
 | Row | Before the check |
 |---|---|
-| `IDLE` | nothing; in the `2X` column this is the change to double speed |
-| `W2100` | 3 written to `$2100`, the value the low bank has |
-| `W4100` | 1 and 0 written to `$4100` |
-| `HRAM` | writes to high RAM |
-| `WRAM` | pushes and pops with the stack in work RAM |
-| `SAVE` | save RAM bytes at `$A900`, each write changing its byte |
+| `W0100` | `$0A` written to `$0100`, the value the RAM enable has |
+| `W21 T` | `$13` and 3 written to `$2100`: the page changes, through the low bank |
+| `W6100` | 0 written to `$6100`, the value the mode has |
+| `RAM` | a high RAM write, a push and pop in work RAM and a save RAM write |
+| `W4100` | 0 written to `$4100`, the value the upper bank has: no page change |
+| `W41 T` | 1 and 0 written to `$4100`: the page changes, through the upper bank |
 
 Between rows the test writes `$4100`, `$2100` and `$0000` once each and
-draws the screen; that is in every row, `IDLE` too. The check itself reads
-every bank, so it is also in every row.
+draws the screen. The check itself reads every bank.
 
-The list is as in the ROM check, with the row's letter first (`I` `2` `4`
-`H` `W` `S`). A change of bank 0's sum is a line with `ADDR 0000`. There is
+The list is as in the ROM check, with the row's letter first (`0` `2` `6`
+`R` `4` `T`). A change of bank 0's sum is a line with `ADDR 0000`. There is
 no `CRASH` row: a crash is an `X` line if the list has room.
 
 A pass takes about three minutes. In SameBoy every count is 0, and the
-build made to fail (nine wrong bytes that appear in the `W4100` row)
-counts 9 there once and nowhere after.
+build made to fail (nine wrong bytes that appear in the third row) counts
+9 there once and nowhere after.
 
+Version 1.0 had the rows `IDLE` (nothing), `W2100` (3 to `$2100`, no
+change), `W4100` (1 and 0 to `$4100`), `HRAM`, `WRAM` and `SAVE`, `$4000`
+times each.
+
+2026-12-31, version 1.0 on the `CPU CGB`, the same firmware, one pass:
+
+| Row | 1X | 2X |
+|---|---|---|
+| `IDLE` | 00 | 00 |
+| `W2100` | 00 | 00 |
+| `W4100` | 00 | FF |
+| `HRAM` | 00 | FF |
+| `WRAM` | 00 | FF |
+| `SAVE` | 00 | FF |
+
+All eight lines are from `W4100` in double speed:
+
+| Bank | Address | Loaded | Read twice |
+|---|---|---|---|
+| `03` | `4000` | `C5` | `FF FF` |
+| `03` | `4001` | `D5` | `3B 3B` |
+| `10` | `4000` | `C5` | `E5 E5` |
+| `10` | `400D` | `20` | `60 60` |
+| `23` | `402D` | `23` | `22 22` |
+| `23` | `4067` | `23` | `22 22` |
+| `30` | `5C1F` | `FF` | `FE FE` |
+| `30` | `5C8E` | `FF` | `7F 7F` |
+
+- Writing 1 and 0 to `$4100` in double speed changes the game in U9, in
+  many banks, more than 255 bytes of it. The same writes in normal speed
+  change nothing.
+- The change to double speed, the check itself, and writes of an unchanged
+  value to `$2100` in either speed change nothing.
+- The three rows after `W4100` say nothing: the 255 remembered bytes were
+  used up, so they count the old ones again.
+- Not answered: whether it is the write to `$4000-$5FFF` or the page
+  change that follows it. In 1.0 the `$2100` writes did not change the
+  page and the `$4100` writes did. 1.1 has both ways round.

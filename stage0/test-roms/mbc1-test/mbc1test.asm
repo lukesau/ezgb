@@ -933,58 +933,72 @@ TestCause:
     ld sp, WSTACK2
     ld a, 3
     ld [$2100], a
+    ld bc, $1000
     ldh a, [hTest]
     or a
-    jp z, TestVerify        ; IDLE: nothing (in 2X: the change of speed)
-    ld bc, $4000
+    jr z, .w0
     dec a
     jr z, .w2
     dec a
+    jr z, .w6
+    dec a
+    jr z, .rm
+    dec a
     jr z, .w4
-    dec a
-    jr z, .hr
-    dec a
-    jr z, .wr
-    ld hl, $A900            ; SAVE: save RAM bytes, each write changing its byte
-.sv ld a, [hl]
-    cpl
-    ld [hl], a
-    inc l
-    dec bc
-    ld a, b
-    or c
-    jr nz, .sv
-    jp TestVerify
-.w2 ld a, 3                 ; W2100: the low bank, the value it has
-    ld [$2100], a
-    dec bc
-    ld a, b
-    or c
-    jr nz, .w2
-    jp TestVerify
-.w4 ld a, 1                 ; W4100: the upper bank to 1 and back
+.wt ld a, 1                 ; W41 T: the upper bank to 1 and back, the page changes
     ld [$4100], a
     xor a
     ld [$4100], a
     dec bc
     ld a, b
     or c
-    jr nz, .w4
+    jr nz, .wt
     jp TestVerify
-.hr ld a, c                 ; HRAM: high RAM writes
-    ldh [hT3], a
-    ldh [hT4], a
+.w0 ld a, $0A               ; W0100: the RAM enable, the value it has
+    ld [$0100], a
+    ld [$0100], a
     dec bc
     ld a, b
     or c
-    jr nz, .hr
+    jr nz, .w0
     jp TestVerify
-.wr push bc                 ; WRAM: the stack in work RAM
+.w2 ld a, $13               ; W21 T: the low bank to $13 and back, the page changes
+    ld [$2100], a
+    ld a, 3
+    ld [$2100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .w2
+    jp TestVerify
+.w6 xor a                   ; W6100: the mode, the value it has
+    ld [$6100], a
+    ld [$6100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .w6
+    jp TestVerify
+.rm ld hl, $A900            ; RAM: high RAM, the stack in work RAM, save RAM
+.r  ldh [hT3], a
+    push bc
     pop de
+    ld a, [hl]
+    cpl
+    ld [hl], a
+    inc l
     dec bc
     ld a, b
     or c
-    jr nz, .wr
+    jr nz, .r
+    jp TestVerify
+.w4 xor a                   ; W4100: the upper bank, the value it has
+    ld [$4100], a
+    ld [$4100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .w4
     jp TestVerify
 ENDC
 ENDC
@@ -1355,7 +1369,7 @@ Hex1:
     ret
 
 IF DEF(CAUSE)
-TxtTitle: db "CAUSE TEST 1.0      "
+TxtTitle: db "CAUSE TEST 1.1      "
 ELIF DEF(ROMCHECK)
 TxtTitle: db "ROM CHECK 1.1       "
 ELIF DEF(REGTEST)
@@ -1369,8 +1383,8 @@ TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
 IF DEF(CAUSE)
-Labels:   db "IDLE  ", "W2100 ", "W4100 ", "HRAM  ", "WRAM  ", "SAVE  "
-Kinds:    db "I24HWSX"
+Labels:   db "W0100 ", "W21 T ", "W6100 ", "RAM   ", "W4100 ", "W41 T "
+Kinds:    db "026R4TX"
 ELIF DEF(ROMCHECK)
 Labels:   db "READ  ", "ROM   ", "BANK 0", "      ", "      ", "CRASH "
 Kinds:    db "RVZ  X"
