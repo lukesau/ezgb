@@ -92,6 +92,11 @@ hSumOk:    db
 hQuiet:    db              ; not 0: Record counts and lists nothing
 hVn:       db              ; wrong bytes listed in this bank
 hKN:       db              ; entries of wKnown
+IF DEF(CAUSE)
+hTot:      dw              ; wrong bytes in this check, low byte first
+hPrev:     dw              ; and in the check before
+hC0:       db              ; the row's count before this check
+ENDC
 ENDC
 
 SECTION "wram", WRAM0[$C000]
@@ -139,6 +144,8 @@ IF DEF(ROMCHECK)
 ENDC
 IF DEF(CAUSE)
     ldh [hKN], a
+    ldh [hPrev], a
+    ldh [hPrev + 1], a
 ENDC
     ld a, $98
     ldh [hMap], a
@@ -707,8 +714,14 @@ IF DEF(ROMCHECK)
 ; compared with the first one taken.
 VRec:                       ; hl the address, c the bank, b the value expected
 IF DEF(CAUSE)
-    ; a byte found wrong before is not counted again: the count of a row
-    ; is what went wrong since the check before it
+    ; a byte found wrong before is not listed again
+    push hl
+    ld hl, hTot
+    inc [hl]
+    jr nz, .t
+    inc l
+    inc [hl]
+.t  pop hl
     push de
     push bc
     ld de, wKnown
@@ -784,6 +797,21 @@ ENDC
 
 TestVerify:
     ld sp, WSTACK2
+IF DEF(CAUSE)
+    xor a
+    ldh [hTot], a
+    ldh [hTot + 1], a
+    ldh a, [hKind]
+    add a
+    ld l, a
+    ldh a, [hCol]
+    add l
+    add LOW(wCnt)
+    ld l, a
+    ld h, HIGH(wCnt)
+    ld a, [hl]
+    ldh [hC0], a
+ENDC
     ld c, 1
 .bank
     xor a
@@ -866,6 +894,42 @@ ENDC
 .nb ld a, c
     cp $40
     jp nz, .bank
+IF DEF(CAUSE)
+    ; the row's count: what it was, plus the wrong bytes of this check
+    ; over those of the check before
+    ldh a, [hPrev]
+    ld c, a
+    ldh a, [hPrev + 1]
+    ld b, a
+    ldh a, [hTot]
+    ldh [hPrev], a
+    sub c
+    ld e, a
+    ldh a, [hTot + 1]
+    ldh [hPrev + 1], a
+    sbc b
+    jr nc, .pos
+    xor a
+    ld e, a
+.pos
+    or a
+    jr z, .lo
+    ld e, $FF
+.lo ldh a, [hC0]
+    add e
+    jr nc, .ok
+    ld a, $FF
+.ok ld e, a
+    ldh a, [hKind]
+    add a
+    ld l, a
+    ldh a, [hCol]
+    add l
+    add LOW(wCnt)
+    ld l, a
+    ld h, HIGH(wCnt)
+    ld [hl], e
+ENDC
     ; bank 0
     ld hl, 0
     ld de, 0
@@ -936,61 +1000,21 @@ TestCause:
     ld bc, $1000
     ldh a, [hTest]
     or a
-    jr z, .w0
+    jr z, .w4
     dec a
-    jr z, .w2
+    jr z, .of
     dec a
     jr z, .w6
     dec a
-    jr z, .rm
+    jr z, .fe
     dec a
-    jr z, .w4
-.wt ld a, 1                 ; W41 T: the upper bank to 1 and back, the page changes
-    ld [$4100], a
-    xor a
-    ld [$4100], a
+    jr z, .w0
+.rd ld a, [$6100]           ; R6100: reads, no write
+    ld a, [$6100]
     dec bc
     ld a, b
     or c
-    jr nz, .wt
-    jp TestVerify
-.w0 ld a, $0A               ; W0100: the RAM enable, the value it has
-    ld [$0100], a
-    ld [$0100], a
-    dec bc
-    ld a, b
-    or c
-    jr nz, .w0
-    jp TestVerify
-.w2 ld a, $13               ; W21 T: the low bank to $13 and back, the page changes
-    ld [$2100], a
-    ld a, 3
-    ld [$2100], a
-    dec bc
-    ld a, b
-    or c
-    jr nz, .w2
-    jp TestVerify
-.w6 xor a                   ; W6100: the mode, the value it has
-    ld [$6100], a
-    ld [$6100], a
-    dec bc
-    ld a, b
-    or c
-    jr nz, .w6
-    jp TestVerify
-.rm ld hl, $A900            ; RAM: high RAM, the stack in work RAM, save RAM
-.r  ldh [hT3], a
-    push bc
-    pop de
-    ld a, [hl]
-    cpl
-    ld [hl], a
-    inc l
-    dec bc
-    ld a, b
-    or c
-    jr nz, .r
+    jr nz, .rd
     jp TestVerify
 .w4 xor a                   ; W4100: the upper bank, the value it has
     ld [$4100], a
@@ -999,6 +1023,32 @@ TestCause:
     ld a, b
     or c
     jr nz, .w4
+    jp TestVerify
+.of xor a                   ; W61 OF: as W6100 with the save RAM off
+    ld [$0000], a
+.w6 xor a                   ; W6100: the mode, the value it has
+    ld [$6100], a
+    ld [$6100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .w6
+    jp TestVerify
+.fe ld a, $FE               ; W61 FE: the same with the other bits set
+    ld [$6100], a
+    ld [$6100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .fe
+    jp TestVerify
+.w0 xor a                   ; W6000: the same at $6000
+    ld [$6000], a
+    ld [$6000], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .w0
     jp TestVerify
 ENDC
 ENDC
@@ -1369,7 +1419,7 @@ Hex1:
     ret
 
 IF DEF(CAUSE)
-TxtTitle: db "CAUSE TEST 1.1      "
+TxtTitle: db "CAUSE TEST 1.2      "
 ELIF DEF(ROMCHECK)
 TxtTitle: db "ROM CHECK 1.1       "
 ELIF DEF(REGTEST)
@@ -1383,8 +1433,8 @@ TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
 IF DEF(CAUSE)
-Labels:   db "W0100 ", "W21 T ", "W6100 ", "RAM   ", "W4100 ", "W41 T "
-Kinds:    db "026R4TX"
+Labels:   db "W4100 ", "W61 OF", "W6100 ", "W61 FE", "W6000 ", "R6100 "
+Kinds:    db "4O6F0RX"
 ELIF DEF(ROMCHECK)
 Labels:   db "READ  ", "ROM   ", "BANK 0", "      ", "      ", "CRASH "
 Kinds:    db "RVZ  X"

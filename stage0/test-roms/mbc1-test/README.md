@@ -475,3 +475,42 @@ in both builds.
 Not run on a cart yet, and not proven to be the cause: the simulation shows
 the gate does what it says, not that this is how U9 was written.
 
+2026-12-31, the `WE_SEL=3` build on the `CPU CGB`, cause test 1.1, one
+pass: no change. Normal speed `00` in every row; double speed `W0100` `00`,
+`W21 T` `00`, `W6100` `FF`, and the rows after it full. `03:6001` read `3B`
+and `03:6002` read `BF`, the values they had with the firmware before; bank
+0's sum changed too.
+
+So a short match of the save RAM address is not how U9 is written, or the
+match lasts longer than 37 ns. The build works on our cart, saves too.
+
+Things in the lines so far that a cause has to explain:
+
+- writes to `$4000-$7FFF` do it, writes to `$0000-$3FFF` do not;
+- double speed only;
+- the wrong bytes are near the address written, and some are the same
+  value run after run (`03:6001` `3B` three times, `03:4001` `3B` once);
+- the values are not the byte written (`00`) and not a few bits cleared:
+  `D5` became `3B`, `C5` became `E5`, `F5` and `FF`.
+
+### Cause test 1.2
+
+The rows now ask about the write itself, and each row's count is the wrong
+bytes of its check over those of the check before, so a row is right even
+when the 255 remembered bytes are used up (they are only for the list):
+
+| Row | Before the check |
+|---|---|
+| `W4100` | 0 written to `$4100`, the value the upper bank has |
+| `W61 OF` | 0 written to `$6100` with the save RAM off (`$00` at `$0000`) |
+| `W6100` | 0 written to `$6100`, the save RAM on |
+| `W61 FE` | `$FE` written to `$6100` |
+| `W6000` | 0 written to `$6000` |
+| `R6100` | `$6100` read, nothing written |
+
+With the save RAM off the logic cannot lower the write enable for a Game
+Boy write at all, so `W61 OF` says whether the write enable is the way in.
+`W61 FE` says whether the byte written matters, `W6000` whether the wrong
+bytes follow the address, `R6100` whether it takes a write. Letters in the
+list: `4` `O` `6` `F` `0` `R`.
+
