@@ -54,6 +54,7 @@ ap.add_argument("--we-hold", type=int, help="FW7, a test: stretch the Game Boy's
 ap.add_argument("--we-setup", type=int, help="FW7, a test: start the Game Boy's save RAM write this many clk_fx cycles after the address (psram_ctrl.v WE_SETUP)")
 ap.add_argument("--we-delay", type=int, help="FW7: start the Game Boy's save RAM write this many clk_fx cycles after /WR fell (psram_ctrl.v WE_DELAY); negative: only in a game")
 ap.add_argument("--we-sel", type=int, help="FW7, with --we-delay: the write also waits until the address has been a save RAM access for this many clk_fx cycles (psram_ctrl.v WE_SEL)")
+ap.add_argument("--rom-meas", action="store_true", help="FW7, a measurement: what the cart sees in the Game Boy's writes to $0000-$7FFF (stage0/fw7/rom_meas.v)")
 ap.add_argument("--wr-meas", action="store_true", help="FW7, a measurement: time the Game Boy's save RAM writes (stage0/fw7/wr_meas.v)")
 ap.add_argument("--d-drive", type=int, help="a test: drive the Game Boy's data bus (P3 P9 P10 P12 P13 P15 P16 P19) at this many mA, not the stock 4")
 ap.add_argument("--page-hold", action="store_true", help="FW6: hold the memory page until a loaded word is written")
@@ -164,6 +165,24 @@ if args.wr_meas:
     kept[i] = kept[i].replace("u_gb_data_out (", "u_gb_data_out (.meas_en(wr_meas_en), .meas_q(wr_meas_q), ", 1)
     i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
     kept[i:i] = ["wire wr_meas_sel, wr_meas_en, wr_meas_a0, wr_meas_we_ok;", "wire [7:0] wr_meas_q;", meas]
+if args.rom_meas:
+    def inst(mod):
+        i, = [i for i, l in enumerate(kept) if l.startswith(f"{mod} u_{mod} (")]
+        return i
+    def net(line, port):
+        return re.search(rf"\.{port}\(([^()]*)\)", line)[1]
+    pc, mp = kept[inst("psram_ctrl")], kept[inst("sd_mem_path")]
+    a = ", ".join(net(pc, f"a{k}") for k in range(15, -1, -1))
+    d = ", ".join(net(mp, f"d{k}") for k in range(7, -1, -1))
+    meas = (f"rom_meas u_rom_meas (.clk({net(pc, 'clk_fx')}), .rst_n({net(pc, 'gb_reset_n')}), .wr_n({net(pc, 'wr_n')}), "
+            f".a({{{a}}}), .d({{{d}}}), .kernel_mode({net(pc, 'kernel_mode')}), .ce4_n({net(pc, 'mem_ce4_n')}), "
+            f".ce9_n({net(pc, 'mem_ce9_n')}), .we_n({net(pc, 'mem_we_n')}), .a_t({net(pc, 'mem_a_t')}), "
+            f".en(rom_meas_en), .f(rom_meas_f), .q(rom_meas_q));")
+    kept[inst("psram_ctrl")] = pc.replace("u_psram_ctrl (", "u_psram_ctrl (.meas_f(rom_meas_f), ", 1)
+    i = inst("gb_data_out")
+    kept[i] = kept[i].replace("u_gb_data_out (", "u_gb_data_out (.meas_en(rom_meas_en), .meas_q(rom_meas_q), ", 1)
+    i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
+    kept[i:i] = ["wire rom_meas_en;", "wire [1:0] rom_meas_f;", "wire [7:0] rom_meas_q;", meas]
 (args.out / "top.v").write_text("\n".join(kept))
 
 # block RAM sites: two columns, X3 and X19, eight RAMs each, one per 4 rows
@@ -307,6 +326,10 @@ ucf.append(hand.read_text())
 if args.d_drive:
     ucf.append("# --d-drive: the Game Boy's data bus, D0 to D7")
     ucf += [f'NET "P{n}" DRIVE = {args.d_drive};' for n in (3, 9, 10, 12, 13, 15, 16, 19)]
+if args.rom_meas:
+    ucf.append("# --rom-meas: the watched signal goes to a synchronizer from every clock")
+    ucf.append('INST "u_logic/u_rom_meas/x_s_0" TNM = "rom_meas_sync";')
+    ucf.append('TIMESPEC "TS_rom_meas" = FROM FFS TO "rom_meas_sync" TIG;')
 (args.out / "top.ucf").write_text("\n".join(ucf) + "\n")
 
 srcs = []
@@ -336,9 +359,16 @@ if args.we_delay:
 if args.wr_meas:
     for n in ("psram_ctrl.v", "gb_data_out.v"):
         f = args.out / n
-        f.write_text("`define WR_MEAS\n" + f.read_text())
+        f.write_text(("`define WR_MEAS\n" if n == "psram_ctrl.v" else "`define MEAS_OUT\n") + f.read_text())
     shutil.copy(repo / "stage0" / "fw7" / "wr_meas.v", args.out / "wr_meas.v")
     srcs.append("wr_meas.v")
+if args.rom_meas:
+    f = args.out / "psram_ctrl.v"
+    f.write_text("`define ROM_MEAS\n" + f.read_text())
+    f = args.out / "gb_data_out.v"
+    f.write_text("`define MEAS_OUT\n" + f.read_text())
+    shutil.copy(repo / "stage0" / "fw7" / "rom_meas.v", args.out / "rom_meas.v")
+    srcs.append("rom_meas.v")
 if args.we_pulse:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_PULSE {args.we_pulse}\n" + f.read_text())
