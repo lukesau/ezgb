@@ -860,3 +860,8 @@ low; the 64 reads between them are right. A15 itself is still counted by
 the measurement. Save RAM writes are right, 104 of 104 in single and
 double speed and with the CPU CGB's address change. Timing is met. Not yet
 run on a cart.
+
+On a Game Boy Advance (2027-01-01): the three rows read `00` at both
+speeds and the menu ran without a crash. That console has no pulse to
+filter, so this says the build does no harm; whether it stops the damage
+is for the CPU CGB to show.
