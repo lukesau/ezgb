@@ -1366,27 +1366,18 @@ MeasPhase:
     ld [$2100], a
     ret
 
-; A row of the first screen: the three damaging patterns with the
-; firmware's two changes to the selects on (FIX 2: both, FIX 1: the first,
-; FIX 0: neither), then the ROM check.
+; A row of the first screen: the three damaging patterns, then the ROM
+; check. The three rows are the same test.
 MeasTest:
     ld sp, WSTACK2
     ld a, 3
     ld [$2100], a
-    ldh a, [hTest]
-    ld b, a
-    ld a, 2
-    sub b
-    or $A0
-    ld [$BFA2], a
     xor a
     call .run
     ld a, 1
     call .run
     ld a, 2
     call .run
-    ld a, $A0
-    ld [$BFA2], a
     jp TestVerify
 .run
     ldh [hPat], a
@@ -2002,7 +1993,7 @@ Hex1:
     ret
 
 IF DEF(MEAS)
-TxtTitle: db "MEAS TEST 1.0       "
+TxtTitle: db "MEAS TEST 1.1       "
 ELIF DEF(CAUSE)
 TxtTitle: db "CAUSE TEST 1.3      "
 ELIF DEF(ROMCHECK)
@@ -2018,8 +2009,8 @@ TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
 IF DEF(MEAS)
-Labels:   db "FIX 2 ", "FIX 1 ", "FIX 0 ", "      ", "      ", "      "
-Kinds:    db "210   X"
+Labels:   db "RUN 1 ", "RUN 2 ", "RUN 3 ", "      ", "      ", "      "
+Kinds:    db "123   X"
 ELIF DEF(CAUSE)
 Labels:   db "W61 00", "W61 F0", "W61 0E", "HL6100", "HL6000", "W4000 "
 Kinds:    db "0FEHL4X"

@@ -645,15 +645,24 @@ left out (at new places, so these two are not known to behave as they did):
 | `G` | `$F0` to `$6100` | none |
 | `H` | `$0E` to `$6100` | none |
 
-Then one pass of three rows like the cause test's, each running `A`, `B`
-and `C` 8192 times and then the ROM check, with a change to the selects
-that the firmware can switch on for a game (`psram_ctrl.v`, `ROM_MEAS`):
+Then one pass of three rows like the cause test's, `RUN 1` to `RUN 3`,
+each running `A`, `B` and `C` 8192 times and then the ROM check. The three
+are the same test.
 
-| Row | |
-|---|---|
-| `FIX 2` | U4 is selected only once the address has been a save RAM access for two to three clock cycles, and U9 stays selected until A15 has been high that long |
-| `FIX 1` | the first of the two only |
-| `FIX 0` | neither: the firmware as it was |
+> **Correction (2027-01-01).** Version 1.0 of the ROM and the first build
+> of the firmware (label `To FW7 MEAS2`) had three rows `FIX 2`, `FIX 1`
+> and `FIX 0`, with two changes to the chip selects that the ROM switched
+> on for a game: U4 selected only once the address had been a save RAM
+> access for two to three clock cycles, and U9 kept selected until A15 had
+> been high that long. With that firmware the menu crashed now and then on
+> an SD card read, on two carts here (one of them on an external 3.3 V
+> supply, so not the cell) and on the CPU CGB console, though the changes
+> were off in the menu. Cause not found: clock margins and size were those
+> of builds that run, and the one difference in the menu is that the
+> select pins were built from other logic. The firmware now only listens
+> (label `To FW7 MEAS3`, `psram_ctrl.v` as in the build without the
+> measurement), and ROM 1.1 has the three plain rows. The Game Boy Advance
+> result below is from the first build.
 
 After the pass the ROM stops, and a button shows the next of four screens:
 
@@ -679,12 +688,11 @@ and mode counts as described: a 3 ns wrong level on a line counts in the
 modes for any time and for the first cycles, and not in the late and the
 long ones; 40 ns counts in the long one. A wrong address of `$A100` for
 5 ns in a write to `$6100` selects U4 and drops U9's select in every
-write, and does not open the write enable. With `FIX 1` it no longer
-selects U4; with `FIX 2` U9 also stays selected, for 5 and 20 ns, and is
-dropped at 45 ns. Save RAM writes are right with either on, 104 of 104 in
-single and double speed and with the CPU CGB's address change. In SameBoy
+write, and does not open the write enable. Save RAM writes are right, 104
+of 104 in single and double speed and with the CPU CGB's address change.
+In SameBoy
 the ROM shows its four screens with the made-up counts, and without the
-firmware says so. Not run on a cart.
+firmware says so.
 
 ### On a Game Boy Advance (2027-01-01)
 
