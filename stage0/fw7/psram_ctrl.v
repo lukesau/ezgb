@@ -46,7 +46,11 @@
 // (stage0/fw5-0918/psram_ctrl.sim has its arguments), with the names in
 // psram_ctrl.names.
 module psram_ctrl (
+`ifdef A15_HOLD
+    input a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15_pin,
+`else
     input a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15,
+`endif
     input wr_n,
     input gb_reset_n,
     input clk_fx,
@@ -116,6 +120,19 @@ module psram_ctrl (
     , input meas_a0, meas_we_ok     // A0 and the write gate it can change
 `endif
 );
+`ifdef A15_HOLD
+    // A test for issue 22 (stage0/test-roms/mbc1-test/README.md, "On the
+    // CPU CGB"): in a game, while /WR is low, A15 counts as high only once
+    // it has been high at A15_HOLD clock edges in a row. On the CPU CGB a
+    // write of $00 to the ROM area shows A15 high for a few nanoseconds,
+    // which took U9's select away in the middle of an access, and an
+    // access of U9 that is cut short loses bits (the WR_DESEL test below).
+    // Everything here reads this A15. The menu's accesses are as before.
+    reg [`A15_HOLD-1:0] a15_s;
+    initial a15_s = 0;
+    always @(posedge clk_fx) a15_s <= a15_pin ? {a15_s, 1'b1} : 0;
+    wire a15 = a15_pin & (wr_n | kernel_mode | a15_s[`A15_HOLD-1]);
+`endif
     // ---- what the access is
     assign adr_014d_lo3 = !a7 & a3 & !a5;
     wire adr_014d_lo = adr_014d_lo3 & !a4;
@@ -265,13 +282,12 @@ module psram_ctrl (
     assign n_rom_gb = n_rom & !ld;
     wire n_save_u4 = n_save & !u4_extra;
 `ifdef WR_DESEL
-    // A test for issue 22 (stage0/test-roms/mbc1-test/README.md, "On the
-    // CPU CGB"): in a game U9 is not selected while /WR is low. A write
-    // never needs U9, and on the CPU CGB a write of $00 to the ROM area
-    // shows A15 high for a few nanoseconds, with A12 or A13, which took
-    // U9's select away and moved its address in the middle of an access.
+    // A test for issue 22 that failed (stage0/test-roms/mbc1-test/README.md,
+    // "The write deselect"): in a game U9 is not selected while /WR is
+    // low. It changed bytes of the game on a console that has no fault:
+    // the select rises a short time into the access that the write's
+    // address starts. Kept as the way to make the damage on any console.
     // Only the pin: the page logic above reads the select without this.
-    // The menu's accesses are as before.
     assign mem_ce9_n = ce9_pg | !wr_n & !kernel_mode & !ld;
 `else
     assign mem_ce9_n = hi_n_win1 & !ld | chk_sel & !ld | !ld & flash_op;

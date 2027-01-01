@@ -55,6 +55,7 @@ ap.add_argument("--we-setup", type=int, help="FW7, a test: start the Game Boy's 
 ap.add_argument("--we-delay", type=int, help="FW7: start the Game Boy's save RAM write this many clk_fx cycles after /WR fell (psram_ctrl.v WE_DELAY); negative: only in a game")
 ap.add_argument("--we-sel", type=int, help="FW7, with --we-delay: the write also waits until the address has been a save RAM access for this many clk_fx cycles (psram_ctrl.v WE_SEL)")
 ap.add_argument("--wr-desel", action="store_true", help="FW7, a test: in a game U9 is not selected while /WR is low (psram_ctrl.v WR_DESEL)")
+ap.add_argument("--a15-hold", type=int, help="FW7, a test: in a game write A15 counts as high only after this many clk_fx edges (psram_ctrl.v A15_HOLD)")
 ap.add_argument("--rom-meas", action="store_true", help="FW7, a measurement: what the cart sees in the Game Boy's writes to $0000-$7FFF (stage0/fw7/rom_meas.v)")
 ap.add_argument("--wr-meas", action="store_true", help="FW7, a measurement: time the Game Boy's save RAM writes (stage0/fw7/wr_meas.v)")
 ap.add_argument("--d-drive", type=int, help="a test: drive the Game Boy's data bus (P3 P9 P10 P12 P13 P15 P16 P19) at this many mA, not the stock 4")
@@ -183,6 +184,10 @@ if args.rom_meas:
     kept[i] = kept[i].replace("u_gb_data_out (", "u_gb_data_out (.meas_en(rom_meas_en), .meas_q(rom_meas_q), ", 1)
     i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
     kept[i:i] = ["wire rom_meas_en;", "wire [7:0] rom_meas_q;", meas]
+if args.a15_hold:
+    i, = [i for i, l in enumerate(kept) if l.startswith("psram_ctrl u_psram_ctrl (")]
+    assert ".a15(" in kept[i]
+    kept[i] = kept[i].replace(".a15(", ".a15_pin(", 1)
 (args.out / "top.v").write_text("\n".join(kept))
 
 # block RAM sites: two columns, X3 and X19, eight RAMs each, one per 4 rows
@@ -350,6 +355,9 @@ if args.we_hold:
 if args.we_setup:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_SETUP {args.we_setup}\n" + f.read_text())
+if args.a15_hold:
+    f = args.out / "psram_ctrl.v"
+    f.write_text(f"`define A15_HOLD {args.a15_hold}\n" + f.read_text())
 if args.wr_desel:
     f = args.out / "psram_ctrl.v"
     f.write_text("`define WR_DESEL\n" + f.read_text())

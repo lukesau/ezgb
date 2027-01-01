@@ -816,3 +816,47 @@ times and falls 0 times while `/WR` is low, where the build before it
 rises 64 and falls 64, and the 64 reads are right in both. The signals
 and modes count as before, and save RAM writes are right, 104 of 104 in
 each of the three cases. Timing is met. Not yet run on a cart.
+
+On a Game Boy Advance (2027-01-01) this build does the damage itself. The
+same console and cart read `00` in every row with the build before it:
+
+| | Single | Double |
+|---|---|---|
+| `RUN 1` | `FF` | `01` |
+| `RUN 2` | `00` | `FF` |
+| `RUN 3` | `00` | `00` |
+
+As on the CPU CGB the first check also finds what the measurement left, so
+the single speed `FF` is not known to be from single speed. The address
+lines are `0` everywhere, `X9` and `XL` are `80` in every pattern as the
+build intends, and the data lines read as before. The menu ran without a
+crash. Of the eight bytes listed, four are two pairs with the same values
+in two banks (`06` and `0D`, `$x438` and `$x439`, `FF` read as `C3` and
+`7D`), so more than one bit can go in a byte.
+
+So the write deselect is no fix, and it is the better result for it: a
+console without the fault shows the damage once U9's select is taken away
+in the middle of an access. The address of the write starts an access of
+U9, and the select rises when `/WR` falls, a short time into it. That is
+what the A15 pulse does on the CPU CGB, and it says why only double speed
+does damage there: at single speed the access has had longer before the
+pulse comes. `WR_DESEL=1` stays as the way to make the damage on any
+console.
+
+### The A15 filter (2027-01-01)
+
+The other way round: `A15_HOLD=2` (label `To FW7 MEAS5`). In a game, while
+`/WR` is low, A15 counts as high in `psram_ctrl.v` only once it has been
+high at two clock edges in a row (12 to 24 ns), so the pulse does not
+reach U9's select, its address pins' enable or the bank bits. A real
+change to `$A000` during a write is taken that much later. A12 and A13
+still reach U9's address pins as the console drives them.
+
+In simulation of the built firmware a wrong address for 5 ns in a write to
+`$6100` no longer selects U4, drops U9's select or releases the address
+pins (0 of 8 each, 8 of 8 in the build that only listens), and in the 64
+writes that show `$F100` for 3 ns U9's select does not move while `/WR` is
+low; the 64 reads between them are right. A15 itself is still counted by
+the measurement. Save RAM writes are right, 104 of 104 in single and
+double speed and with the CPU CGB's address change. Timing is met. Not yet
+run on a cart.
