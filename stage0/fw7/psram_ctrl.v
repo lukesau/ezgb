@@ -115,9 +115,6 @@ module psram_ctrl (
     , output meas_sel               // the address is a U4 access (wr_meas.v)
     , input meas_a0, meas_we_ok     // A0 and the write gate it can change
 `endif
-`ifdef ROM_MEAS
-    , input [1:0] meas_f            // the select changes to try (rom_meas.v)
-`endif
 );
     // ---- what the access is
     assign adr_014d_lo3 = !a7 & a3 & !a5;
@@ -262,28 +259,8 @@ module psram_ctrl (
     wire u4_extra = u4_win & mbc_bank[7];
     assign n_rom_gb = n_rom & !ld;
     wire n_save_u4 = n_save & !u4_extra;
-`ifdef ROM_MEAS
-    // Two changes a test ROM can switch on (rom_meas.v, meas_f), in a game
-    // only: U4 is selected once the address has been a save RAM access for
-    // two to three cycles of clk_fx, and U9 stays selected until A15 has
-    // been high that long. For a console whose address lines make a short
-    // wrong address while /WR is low: the chips then see no select change
-    // for it.
-    reg [2:0] m_su, m_a15;
-    initial begin m_su = 0; m_a15 = 0; end
-    wire m_u4 = a15 & !flash_op & !n_save_u4;
-    always @(posedge clk_fx) begin
-        m_su <= m_u4 ? {m_su[1:0], 1'b1} : 3'd0;
-        m_a15 <= a15 ? {m_a15[1:0], 1'b1} : 3'd0;
-    end
-    wire m_u4_wait = (meas_f[0] | meas_f[1]) & !kernel_mode & !m_su[2];
-    wire m_u9_keep = meas_f[1] & !kernel_mode & !m_a15[2];
-    assign mem_ce9_n = hi_n_win1 & !m_u9_keep & !ld | chk_sel & !ld | !ld & flash_op;
-    assign mem_ce4_n = n_save_u4 | ld | flash_op | !n_rom | m_u4_wait;
-`else
     assign mem_ce9_n = hi_n_win1 & !ld | chk_sel & !ld | !ld & flash_op;
     assign mem_ce4_n = n_save_u4 | ld | flash_op | !n_rom;
-`endif
     wire we_gb = a15 & !wr_n & !flash_op & !n_save_u4;
 `ifdef WE_PULSE
     // A test for issue 22 (stage0/test-roms/page-switch/README.md): the
@@ -362,11 +339,7 @@ module psram_ctrl (
     assign meas_sel = a15 & !flash_op & !n_save_u4;
 `endif
     assign mem_we_n = !n_rom & !ld | ld & byte_we_n | !ld & !we_gb_p;
-`ifdef ROM_MEAS
-    wire lb_n_gb = n_rom ? n_save_u4 | m_u4_wait : a0;
-`else
     wire lb_n_gb = n_rom ? n_save_u4 : a0;
-`endif
     assign mem_lb_n = flash_op & cnt[2] | lb_n_gb & !ld | cnt[2] & ld | flash_op & !ld;
     wire ub_n_gb = flash_op | hi_n_win1 | chk_sel | !a0;
     assign mem_ub_n = ld ? !cnt[2] : ub_n_gb;

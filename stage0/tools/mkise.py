@@ -177,12 +177,11 @@ if args.rom_meas:
     meas = (f"rom_meas u_rom_meas (.clk({net(pc, 'clk_fx')}), .rst_n({net(pc, 'gb_reset_n')}), .wr_n({net(pc, 'wr_n')}), "
             f".a({{{a}}}), .d({{{d}}}), .kernel_mode({net(pc, 'kernel_mode')}), .ce4_n({net(pc, 'mem_ce4_n')}), "
             f".ce9_n({net(pc, 'mem_ce9_n')}), .we_n({net(pc, 'mem_we_n')}), .a_t({net(pc, 'mem_a_t')}), "
-            f".en(rom_meas_en), .f(rom_meas_f), .q(rom_meas_q));")
-    kept[inst("psram_ctrl")] = pc.replace("u_psram_ctrl (", "u_psram_ctrl (.meas_f(rom_meas_f), ", 1)
+            f".en(rom_meas_en), .q(rom_meas_q));")
     i = inst("gb_data_out")
     kept[i] = kept[i].replace("u_gb_data_out (", "u_gb_data_out (.meas_en(rom_meas_en), .meas_q(rom_meas_q), ", 1)
     i = min(i for i, l in enumerate(kept) if re.match(r"\w+ u_\w+ \(", l))
-    kept[i:i] = ["wire rom_meas_en;", "wire [1:0] rom_meas_f;", "wire [7:0] rom_meas_q;", meas]
+    kept[i:i] = ["wire rom_meas_en;", "wire [7:0] rom_meas_q;", meas]
 (args.out / "top.v").write_text("\n".join(kept))
 
 # block RAM sites: two columns, X3 and X19, eight RAMs each, one per 4 rows
@@ -363,8 +362,6 @@ if args.wr_meas:
     shutil.copy(repo / "stage0" / "fw7" / "wr_meas.v", args.out / "wr_meas.v")
     srcs.append("wr_meas.v")
 if args.rom_meas:
-    f = args.out / "psram_ctrl.v"
-    f.write_text("`define ROM_MEAS\n" + f.read_text())
     f = args.out / "gb_data_out.v"
     f.write_text("`define MEAS_OUT\n" + f.read_text())
     shutil.copy(repo / "stage0" / "fw7" / "rom_meas.v", args.out / "rom_meas.v")

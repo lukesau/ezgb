@@ -17,6 +17,12 @@
 //                                54  U4 and U9 both selected
 //                                55  always (a check: every write counts)
 //
+// It only listens: the memory controller is the one of the build without
+// it. A first version also had two changes to the chip selects for the ROM
+// to switch on. With them the menu crashed now and then on every console,
+// on an SD card read, though they were off in the menu (2027-01-01, cause
+// not found; the selects were built from other logic).
+//
 // and a write is counted when the signal was true while /WR was low:
 //
 //   mode 0  at any time, for however short: a flip-flop's asynchronous set
@@ -34,13 +40,8 @@
 //   $5A to $BFA0      off
 //   $5A to $BFA1      readout: a read of $A000-$BFFF returns, by its low two
 //                     address bits, $A6, the count, the total, and
-//                     {f, mode, 4'd1}
+//                     {2'd0, mode, 4'd2}
 //   $5A to $BFA8      clear the counts and measure
-//   $A0 + f to $BFA2  two changes to try (psram_ctrl.v ROM_MEAS):
-//                       f bit 0  U4 is selected only once the address has
-//                                been a save RAM access for three cycles
-//                       f bit 1  the same, and U9 stays selected until A15
-//                                has been high for three cycles
 //   $A0 + m to $BFA4  the mode
 //   $C0 + s to $BFA3  the signal
 
@@ -53,7 +54,6 @@ module rom_meas (
     input kernel_mode,
     input ce4_n, ce9_n, we_n, a_t,  // the memory pins' logic (psram_ctrl)
     output reg en,                  // readout
-    output reg [1:0] f,
     output reg [7:0] q
 );
     // not in the pads' input registers: the netlist export and the
@@ -63,16 +63,15 @@ module rom_meas (
     reg [1:0] k_s;
     (* iob = "false" *) reg [15:0] a1;
     (* iob = "false" *) reg [7:0] d1;
-    reg [15:0] a2, ca;
-    reg [7:0] d2, cd;
+    reg [15:0] ca;
+    reg [7:0] cd;
     initial begin w_s = 0; r_s = 0; k_s = 2'b11; end
     always @(posedge clk) begin
         w_s <= {w_s[1:0], !wr_n};
         r_s <= {r_s[0], !rst_n};
         k_s <= {k_s[0], kernel_mode};
-        a1 <= a; a2 <= a1;
-        d1 <= d; d2 <= d1;
-        if (w_s[1]) begin ca <= a2; cd <= d2; end      // the last sample taken in the write
+        a1 <= a; d1 <= d;
+        if (w_s[0]) begin ca <= a1; cd <= d1; end      // the last sample taken in the write
     end
     wire rose = !w_s[1] & w_s[2];
 
@@ -80,7 +79,7 @@ module rom_meas (
     reg [1:0] mode;
     reg [5:0] sel;
     reg [7:0] n, tot;
-    initial begin en = 0; armed = 0; f = 0; mode = 0; sel = 0; n = 0; tot = 0; end
+    initial begin en = 0; armed = 0; mode = 0; sel = 0; n = 0; tot = 0; end
 
     // the signal
     wire [63:0] src = {8'd0, 1'b1, !ce4_n & !ce9_n, a_t, 1'b0, ce9_n, !we_n & !ce9_n, !we_n, !ce4_n,
@@ -112,18 +111,17 @@ module rom_meas (
                     armed <= ca[3];
                     if (ca[3]) begin n <= 0; tot <= 0; end
                 end
-                else if (cd[7:2] == 6'b101000 & ca[3:0] == 4'd2) f <= cd[1:0];
                 else if (cd[7:2] == 6'b101000 & ca[3:0] == 4'd4) mode <= cd[1:0];
                 else if (cd[7:6] == 2'b11 & ca[3:0] == 4'd3) sel <= cd[5:0];
             end
         end
-        if (r_s[1] | k_s[1]) begin en <= 0; armed <= 0; f <= 0; end
+        if (r_s[1] | k_s[1]) begin en <= 0; armed <= 0; end
     end
 
     always @* case (a[1:0])
         2'd0: q = 8'ha6;
         2'd1: q = n;
         2'd2: q = tot;
-        2'd3: q = {f, mode, 4'd1};
+        2'd3: q = {2'd0, mode, 4'd2};
     endcase
 endmodule

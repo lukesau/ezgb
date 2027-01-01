@@ -1,7 +1,6 @@
-// The ROM write measurement (stage0/fw7/rom_meas.v) and the two select
-// changes a game can switch on (psram_ctrl.v ROM_MEAS), on the netlist of
-// a ROM_MEAS=1 build: each signal and mode with and without a short wrong
-// address after /WR falls, then the save RAM with the changes on.
+// The ROM write measurement (stage0/fw7/rom_meas.v) on the netlist of a
+// ROM_MEAS=1 build: each signal and mode with and without a short wrong
+// address after /WR falls, then save RAM writes.
 `ifndef GB_START_NS
 `define GB_START_NS 31000000
 `endif
@@ -153,22 +152,7 @@ initial begin
     meas(51, 0, 16'h6100, 8'h00, 16'hC000, 5);
     meas(51, 0, 16'h6100, 8'h00, 16'h0000, 0);
     meas(53, 0, 16'h6100, 8'h00, 16'h8000, 5);
-    wr(16'hBFA2, 8'hA1); #100;
-    $display("f = 1");
-    meas(48, 0, 16'h6100, 8'h00, 16'hC000, 5);
-    meas(51, 0, 16'h6100, 8'h00, 16'hC000, 5);
-    GX = 16'h5000; saves(477, 171, 183, 0); saves(477, 171, 183, 25);
-    wr(16'hBFA2, 8'hA2); #100;
-    $display("f = 2");
-    meas(48, 0, 16'h6100, 8'h00, 16'hC000, 5);
-    meas(51, 0, 16'h6100, 8'h00, 16'hC000, 5);
-    meas(51, 0, 16'h6100, 8'h00, 16'hC000, 20);
-    meas(51, 0, 16'h6100, 8'h00, 16'hC000, 45);
     GX = 16'h5000; saves(477, 171, 183, 0); saves(477, 171, 183, 25);
     GX = 16'h5000; saves(954, 343, 366, 0);
-    wr(16'hBFA2, 8'hA0); #100;
-    $display("f = 0");
-    meas(48, 0, 16'h6100, 8'h00, 16'hC000, 5);
-    GX = 16'h5000; saves(477, 171, 183, 0);
     $finish;
 end
