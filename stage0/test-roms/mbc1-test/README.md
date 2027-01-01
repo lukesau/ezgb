@@ -716,3 +716,83 @@ A line written low is seen high at the start of nearly every write, and a
 line written high is never seen low: the bus is high when `/WR` falls and
 the console drives the byte after that. In `F` four of the low lines are
 not seen high; that is not explained.
+
+### On the CPU CGB (2027-01-01)
+
+David's console, firmware `To FW7 MEAS3`, ROM 1.1.
+
+The three rows:
+
+| | Single | Double |
+|---|---|---|
+| `RUN 1` | `FF` | `FF` |
+| `RUN 2` | `00` | `7B` |
+| `RUN 3` | `00` | `FF` |
+
+The damage is there as before. The first check is the first look at the
+ROM after the measurement, which ran the patterns at both speeds, so the
+`FF` of `RUN 1` at single speed is mostly or all damage from before it;
+the next two single speed rows add nothing, and every double speed row
+adds. The eight bytes listed are from that first check, one bit each, both
+directions:
+
+| Bank | Address | Loaded | Read twice |
+|---|---|---|---|
+| `01` | `$411E` | `FF` | `FE` |
+| `01` | `$6031` | `FF` | `DF` |
+| `02` | `$4003` | `01` | `81` |
+| `02` | `$4007` | `08` | `88` |
+| `03` | `$4000` | `C5` | `CD` |
+| `03` | `$4001` | `D5` | `DD` |
+| `05` | `$6E31` | `FF` | `DF` |
+| `05` | `$6E80` | `FF` | `DF` |
+
+The address lines, at any time (A15 first, lines not shown are `0`):
+
+| Pattern | Write | Double | Single | On the CPU CGB before |
+|---|---|---|---|---|
+| `A` | `$00` to `$6100`, `ld [nn], a` | A15 `F`, A12 `F` | A15 `F`, A12 `1` | damage |
+| `B` | `$00` to `$4100`, `ld [nn], a` | A15 `F`, A13 `F`, A12 `F` | A15 `F`, A13 `F`, A12 `F` | damage in 1.2 |
+| `C` | `$00` to `$6000`, `ld [hl], a` | A15 `F`, A12 `D` | A15 `5` | damage |
+| `D` | `$00` to `$6100`, `ld [hl], a` | A15 `F`, A12 `F` | A15 `F` | none |
+| `E` | `$00` to `$6000`, `ld [nn], a` | A15 `F`, A12 `B` | A15 `5` | none in 1.2 |
+| `F` | `$00` to `$4000`, `ld [nn], a` | none | A15 `3` | none |
+| `G` | `$F0` to `$6100` | none | none | none |
+| `H` | `$0E` to `$6100` | none | none | none |
+
+Late, at double speed, every line is `0`. The six counts: `X9` (U9 not
+selected) is `80` at double speed in `A` to `E` and `00` in `F` to `H`; at
+single speed it is `80` in `A`, `B` and `D`, `2D` in `C`, `21` in `E`,
+`14` in `F` and `00` in `G` and `H`. `U4`, `UL`, `WE`, `W9` and `XL` are
+`00` everywhere. The data lines are as on the Game Boy Advance (`F` reads
+`FF0F0F0F`), late all `0`.
+
+What this shows:
+
+- In a write of `$00` to the ROM area the cart sees A15 high for a short
+  time, and with it A12 (A13 too in `B`), lines that are low in the
+  address written. It is over within the first two to three clock cycles
+  and shorter than 12 to 24 ns. The Game Boy Advance never shows it.
+- It goes with the byte: `$00` shows it, `$F0` and `$0E` at the same
+  address do not. Eight data lines fall together in a write of `$00`, so
+  this looks like the falling data lines lifting address lines that are
+  low, in the console or on the way to the cart. Not shown which.
+- With A15 high the address is no ROM address, so U9 loses its select for
+  that moment in the middle of the access, in every such write. The
+  address is not a save RAM address either, so U4 is never selected, and
+  the write enable never opens: nothing writes to the memory.
+- U9 is a pSRAM, a dynamic memory that does its own refresh inside an
+  access. A select pulled away for a few nanoseconds, or an address pin
+  (A12, A13) that moves in the middle of an access, is outside what such a
+  part allows and can lose bits anywhere. That would fit single bits
+  changed both ways in places the test never addressed. It is a reading of
+  the result, not shown.
+- It is not the whole story. `D` and `E` show the same lines as `A` and
+  `C` and did no damage in the cause test, and single speed shows A15 too
+  and does no damage. The counts say a line was seen, not for how long or
+  when, so how wide the pulse is and where it falls in the access can
+  still differ between these.
+
+The next step is a firmware that does not pass this on to U9: its select
+and address held steady while `/WR` is low in a game. If the three rows
+then read `00`, the reading above holds.
