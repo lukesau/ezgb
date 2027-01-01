@@ -568,3 +568,49 @@ Save RAM on in every row, the mode bit left at 0:
 both addresses, so `HL6100` and `HL6000` tell address bit 8 from the last
 byte read. `W4000` asks the same of the `$4000` range. Letters in the
 list: `0` `F` `E` `H` `L` `4`.
+
+Result on the `CPU CGB` (2026-12-31, one pass):
+
+| Row | 1X | 2X |
+|---|---|---|
+| `W61 00` | 00 | FF |
+| `W61 F0` | 00 | 00 |
+| `W61 0E` | 00 | 00 |
+| `HL6100` | 00 | 00 |
+| `HL6000` | 00 | FF |
+| `W4000` | 00 | 00 |
+
+Lines from `W61 00`: `01:6031` `FF` read `DF` (the third run with this
+byte and this value), `03:4004` `A8` read `A9`, `03:4011` `20` read `60`,
+and `03:61BD`, `03:61BE` `FF` read `FB` (listed again under `F`, `E` and
+`H` because the 255 remembered bytes were used up; those rows count 0).
+
+What it says:
+
+- Only `$00` does it. `$F0` and `$0E` do not, so it is not one half of the
+  byte.
+- It is not address bit 8 alone and not the last byte read alone. With
+  `ld [nn], a`, `$6100` and `$4100` do it and `$6000` and `$4000` do not.
+  With `ld [hl], a` it is the other way around: `$6000` does it and `$6100`
+  does not, with the same code and the same bytes on the bus before.
+
+Every case so far, with the read before the write (in ROM bank 0) and the
+bytes on the data bus:
+
+| Read before | Byte read | Write | Byte written | Result |
+|---|---|---|---|---|
+| `$0B61`, `$0B64` | `$61` | `$6100` | `$00` | damage |
+| `$0B60`, `$0B63` | `$41` | `$4100` | `$00` | damage |
+| `$0B96`, `$0B97` | `$77` | `$6000` | `$00` | damage |
+| `$0B96`, `$0B97` | `$77` | `$6100` | `$00` | none |
+| `$0B92`, `$0B95` | `$60` | `$6000` | `$00` | none |
+| `$0B52`, `$0B55` | `$40` | `$4000` | `$00` | none |
+| `$0B71`, `$0B74` | `$61` | `$6100` | `$F0` | none |
+| `$0B81`, `$0B84` | `$61` | `$6100` | `$0E` | none |
+| `$0B83`, `$0B86` | `$61` | `$6100` | `$FE` | none |
+
+No single line of the address or the data separates the two groups. A
+cause that depends on the whole pattern of lines changing at once is an
+electrical one on the console side of the cart (lines disturbing each
+other as they switch), seen by the cart as a short wrong address or
+select. Not shown yet.
