@@ -685,3 +685,26 @@ dropped at 45 ns. Save RAM writes are right with either on, 104 of 104 in
 single and double speed and with the CPU CGB's address change. In SameBoy
 the ROM shows its four screens with the made-up counts, and without the
 firmware says so. Not run on a cart.
+
+### On a Game Boy Advance (2027-01-01)
+
+The reference for a console without the fault. The three rows are `00` at
+both speeds. No address line is seen at the wrong level in any pattern, at
+any time or late, at either speed, and the six counts are `00` everywhere:
+U4 is never selected, the write enable never opens and U9 never loses its
+select during these writes.
+
+The data lines are the one place with counts. Late they are all `0`. At
+any time:
+
+| Pattern | Byte written | D7..D0 |
+|---|---|---|
+| `A` to `E` | `$00` | `FFFFFFFF` |
+| `F` | `$00` | `FF000F0F` |
+| `G` | `$F0` | `0000FFFF` |
+| `H` | `$0E` | `FFFF000F` |
+
+A line written low is seen high at the start of nearly every write, and a
+line written high is never seen low: the bus is high when `/WR` falls and
+the console drives the byte after that. In `F` four of the low lines are
+not seen high; that is not explained.
