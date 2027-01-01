@@ -25,7 +25,12 @@ DEF rIE    EQU $FFFF
 
 DEF NREC EQU 8
 DEF NKIND EQU 6
-IF DEF(CAUSE)
+IF DEF(MEAS)
+DEF NTEST EQU 3
+DEF NPAT EQU 8
+DEF PAT2 EQU 54             ; counts kept for a pattern in double speed
+DEF PAT1 EQU 22             ; and in single speed
+ELIF DEF(CAUSE)
 DEF NTEST EQU 6
 ELIF DEF(ROMCHECK)
 DEF NTEST EQU 2
@@ -97,6 +102,14 @@ hTot:      dw              ; wrong bytes in this check, low byte first
 hPrev:     dw              ; and in the check before
 hC0:       db              ; the row's count before this check
 ENDC
+IF DEF(MEAS)
+hPat:      db
+hSig:      db
+hMode:     db
+hDst:      dw
+hNoFw:     db              ; 1: the firmware does not answer, 2: its check failed
+hPage:     db
+ENDC
 ENDC
 
 SECTION "wram", WRAM0[$C000]
@@ -106,6 +119,11 @@ wCnt:      ds NKIND * 2     ; per kind, per column, up to $FF
 IF DEF(CAUSE)
 SECTION "wknown", WRAM0[$C100]
 wKnown:    ds 255 * 3       ; the wrong bytes already counted: bank, address
+ENDC
+IF DEF(MEAS)
+SECTION "wmeas", WRAM0[$C400]
+wM:        ds NPAT * PAT2   ; double speed: per pattern, the counts
+wM1:       ds NPAT * PAT1   ; single speed
 ENDC
 SECTION "wrec", WRAM0[$C040]
 wRec:      ds NREC * 8      ; kind, column, address, expected, read
@@ -217,6 +235,9 @@ ENDC
     call Draw
 
 Pass:
+IF DEF(MEAS)
+    call MeasPhase
+ENDC
     xor a
 NextCol:
     ldh [hCol], a
@@ -291,7 +312,11 @@ EndPass:
     inc hl
     inc [hl]
 .nc call Draw
+IF DEF(MEAS)
+    jp Viewer
+ELSE
     jr Pass
+ENDC
 
 ; A jump to nowhere: counted against the test that was running.
 Crash:
@@ -990,10 +1015,23 @@ ENDC
     REC AfterTest
 
 IF DEF(CAUSE)
+MACRO LOOPEND
+IF DEF(MEAS)
+    jp LoopDone
+ELSE
+    jp TestVerify
+ENDC
+ENDM
 ; The cause test (causetest.gb): which activity changes the game in the
 ; cart's memory. One kind of activity, then the ROM check; a row counts the
 ; bytes found wrong that were right at the check before.
 TestCause:
+IF DEF(MEAS)
+; The measurement (meastest.gb) keeps the loops below where cause test 1.3
+; has them, since the code's place is part of what they do on the bus.
+    jp MeasTest
+    ds $0B4F - @, 0
+ELSE
     ld sp, WSTACK2
     ld a, 3
     ld [$2100], a
@@ -1009,6 +1047,7 @@ TestCause:
     jr z, .h1
     dec a
     jr z, .h0
+ENDC
 .w4 xor a                   ; W4000: the upper bank at $4000
     ld [$4000], a
     ld [$4000], a
@@ -1016,7 +1055,7 @@ TestCause:
     ld a, b
     or c
     jr nz, .w4
-    jp TestVerify
+    LOOPEND
 .w6 xor a                   ; W61 00: the mode, the value it has
     ld [$6100], a
     ld [$6100], a
@@ -1024,7 +1063,7 @@ TestCause:
     ld a, b
     or c
     jr nz, .w6
-    jp TestVerify
+    LOOPEND
 .f0 ld a, $F0               ; W61 F0: the same with the upper four bits set
     ld [$6100], a
     ld [$6100], a
@@ -1032,7 +1071,7 @@ TestCause:
     ld a, b
     or c
     jr nz, .f0
-    jp TestVerify
+    LOOPEND
 .e0 ld a, $0E               ; W61 0E: the same with bits 1 to 3 set
     ld [$6100], a
     ld [$6100], a
@@ -1040,7 +1079,7 @@ TestCause:
     ld a, b
     or c
     jr nz, .e0
-    jp TestVerify
+    LOOPEND
 .h1 ld hl, $6100            ; HL6100: 0 through hl, so the byte on the bus
     jr .hl                  ; before the write is the opcode and not $61
 .h0 ld hl, $6000            ; HL6000: the same at $6000
@@ -1051,7 +1090,549 @@ TestCause:
     ld a, b
     or c
     jr nz, .hl
+    LOOPEND
+IF DEF(MEAS)
+; ---- the measurement (meastest.gb, README.md): needs the firmware with
+; stage0/fw7/rom_meas.v, which counts the writes in which a signal it is
+; told to watch was seen while /WR was low.
+
+; the two damaging loops of cause test 1.2 that 1.3 does not have
+LoopB:
+    xor a                   ; W4100
+    ld [$4100], a
+    ld [$4100], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, LoopB
+    jp LoopDone
+LoopE:
+    xor a                   ; W6000
+    ld [$6000], a
+    ld [$6000], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, LoopE
+LoopDone:
+    ret
+
+; the patterns: the loop, the address written, the byte written. The first
+; three changed the game's bytes on the CPU CGB, the other five did not.
+Pats:
+    dw TestCause.w6, $6100
+    db $00                  ; A  W61 00
+    dw LoopB, $4100
+    db $00                  ; B  W4100
+    dw TestCause.h0, $6000
+    db $00                  ; C  HL6000
+    dw TestCause.h1, $6100
+    db $00                  ; D  HL6100
+    dw LoopE, $6000
+    db $00                  ; E  W6000
+    dw TestCause.w4, $4000
+    db $00                  ; F  W4000
+    dw TestCause.f0, $6100
+    db $F0                  ; G  W61 F0
+    dw TestCause.e0, $6100
+    db $0E                  ; H  W61 0E
+
+; hl: the entry of pattern hPat
+PatPtr:
+    ldh a, [hPat]
+    ld l, a
+    add a
+    add a
+    add l
+    ld l, a
+    ld h, 0
+    ld de, Pats
+    add hl, de
+    ret
+
+; pattern hPat, bc turns of two writes
+RunPat:
+    push bc
+    call PatPtr
+    ld a, [hli]
+    ld h, [hl]
+    ld l, a
+    pop bc
+    jp hl
+
+; Signal c in mode b over 64 turns of the pattern. Returns the count in a
+; and b, the writes counted in c, the firmware's mark in d.
+MeasRun:
+IF DEF(MEASFAKE)
+    ld a, c                 ; made-up numbers, to check the screen
+    ld d, $A6
+    ld b, a
+    cp 55
+    jr nz, .f
+    ld b, $80
+.f  ld c, $80
+    ld a, b
+    ret
+ELSE
+    ld a, c
+    or $C0
+    ld [$BFA3], a
+    ld a, b
+    or $A0
+    ld [$BFA4], a
+    ld a, $5A
+    ld [$BFA8], a
+    ld bc, $0040
+    call RunPat
+    ld a, $5A
+    ld [$BFA1], a
+    ld a, [$A001]
+    ld b, a
+    ld a, [$A002]
+    ld c, a
+    ld a, [$A000]
+    ld d, a
+    ld a, $5A
+    ld [$BFA0], a
+    ld a, b
+    ret
+ENDC
+
+; signal c in mode hMode: the count to [hDst]
+SerOne:
+    ldh a, [hMode]
+    ld b, a
+    call MeasRun
+    ld b, a
+    ldh a, [hDst]
+    ld l, a
+    ldh a, [hDst + 1]
+    ld h, a
+    ld [hl], b
+    inc hl
+    ld a, l
+    ldh [hDst], a
+    ld a, h
+    ldh [hDst + 1], a
+    ret
+
+; The 16 address lines, A15 first: how often a line was seen at the level
+; it does not have in the address written.
+SerAddr:
+    call PatPtr
+    inc hl
+    inc hl
+    ld a, [hli]
+    ld e, a
+    ld d, [hl]
+    ld a, 15
+.l  ldh [hSig], a
+    sla e
+    rl d                    ; the line's level in the address written
+    push de
+    jr nc, .hi
+    add 16                  ; 1: count it seen low
+.hi ld c, a
+    call SerOne
+    pop de
+    ldh a, [hSig]
+    dec a
+    cp $FF
+    jr nz, .l
+    ret
+
+; The 8 data lines, D7 first, against the byte written.
+SerData:
+    call PatPtr
+    ld de, 4
+    add hl, de
+    ld e, [hl]
+    ld a, 7
+.l  ldh [hSig], a
+    sla e
+    push de
+    jr nc, .hi
+    add 8
+.hi add 32
+    ld c, a
+    call SerOne
+    pop de
+    ldh a, [hSig]
+    dec a
+    cp $FF
+    jr nz, .l
+    ret
+
+; The selects: signal and mode.
+SelList:
+    db 48, 0                ; U4  U4 selected
+    db 48, 3                ; UL  ... for 12 to 24 ns or longer
+    db 49, 0                ; WE  the write enable low
+    db 50, 0                ; W9  the write enable low with U9 selected
+    db 51, 0                ; X9  U9 not selected
+    db 51, 3                ; XL  ... for 12 to 24 ns or longer
+SerSel:
+    ld hl, SelList
+    ld a, 6
+.l  ldh [hSig], a
+    ld a, [hli]
+    ld c, a
+    ld a, [hli]
+    ldh [hMode], a
+    push hl
+    call SerOne
+    pop hl
+    ldh a, [hSig]
+    dec a
+    jr nz, .l
+    ret
+
+; Every pattern, in double speed and then in single speed.
+MeasPhase:
+    ld hl, wM
+    ld bc, NPAT * (PAT2 + PAT1)
+    call Clear
+    xor a
+    ldh [hNoFw], a
+    ld a, $0A
+    ld [$0000], a
+    ld a, 3
+    ld [$2100], a
+    xor a
+    ld [$4100], a
+    ld a, 1
+    ldh [hCol], a
+    call SetSpeed
+    ; the check: signal 55 is always true, so every write counts
+    xor a
+    ldh [hPat], a
+    ld bc, 55
+    call MeasRun
+    ld a, d
+    cp $A6
+    ld a, 1
+    jr nz, .no
+    ld a, b
+    cp $80
+    jr nz, .bad
+    ld a, c
+    cp $80
+    jr z, .ok
+.bad
+    ld a, 2
+.no ldh [hNoFw], a
+    jr .end
+.ok ld a, LOW(wM)
+    ldh [hDst], a
+    ld a, HIGH(wM)
+    ldh [hDst + 1], a
+    xor a
+.p2 ldh [hPat], a
+    xor a
+    ldh [hMode], a
+    call SerAddr            ; the address, at any time
+    ld a, 2
+    ldh [hMode], a
+    call SerAddr            ; after the first two to three cycles
+    xor a
+    ldh [hMode], a
+    call SerData
+    ld a, 2
+    ldh [hMode], a
+    call SerData
+    call SerSel
+    ldh a, [hPat]
+    inc a
+    cp NPAT
+    jr nz, .p2
+    xor a
+    ldh [hCol], a
+    call SetSpeed
+    xor a
+.p1 ldh [hPat], a
+    xor a
+    ldh [hMode], a
+    call SerAddr
+    call SerSel
+    ldh a, [hPat]
+    inc a
+    cp NPAT
+    jr nz, .p1
+.end
+    xor a
+    ldh [hCol], a
+    call SetSpeed
+    ld a, 1
+    ld [$2100], a
+    ret
+
+; A row of the first screen: the three damaging patterns with the
+; firmware's two changes to the selects on (FIX 2: both, FIX 1: the first,
+; FIX 0: neither), then the ROM check.
+MeasTest:
+    ld sp, WSTACK2
+    ld a, 3
+    ld [$2100], a
+    ldh a, [hTest]
+    ld b, a
+    ld a, 2
+    sub b
+    or $A0
+    ld [$BFA2], a
+    xor a
+    call .run
+    ld a, 1
+    call .run
+    ld a, 2
+    call .run
+    ld a, $A0
+    ld [$BFA2], a
     jp TestVerify
+.run
+    ldh [hPat], a
+    ld bc, $1000
+    jp RunPat
+
+; ---- after the pass: the four screens, a button for the next
+Viewer:
+    di
+    ld sp, WSTACK
+    xor a
+    ldh [hPage], a
+.show
+    call ShowPage
+.rel
+    call Keys
+    or a
+    jr nz, .rel
+.prs
+    call Keys
+    or a
+    jr z, .prs
+    ldh a, [hPage]
+    inc a
+    and 3
+    ldh [hPage], a
+    jr .show
+
+; a: the buttons and the pad, 0 for none; once a frame
+Keys:
+.w1 ldh a, [rLY]
+    cp 145
+    jr nz, .w1
+.w2 ldh a, [rLY]
+    cp 145
+    jr z, .w2
+    ld a, $10
+    ldh [rP1], a
+    ldh a, [rP1]
+    ldh a, [rP1]
+    cpl
+    and $0F
+    ld b, a
+    ld a, $20
+    ldh [rP1], a
+    ldh a, [rP1]
+    ldh a, [rP1]
+    cpl
+    and $0F
+    or b
+    ld b, a
+    ld a, $30
+    ldh [rP1], a
+    ld a, b
+    ret
+
+ShowPage:
+    ldh a, [hPage]
+    or a
+    jr nz, .meas
+    ld hl, TxtDone
+    ldh a, [hNoFw]
+    or a
+    jr z, .t
+    ld hl, TxtNoFw
+    dec a
+    jr z, .t
+    ld hl, TxtBad
+.t  ld a, 17
+    call PutText
+    ld a, $91
+    ldh [rLCDC], a
+    ret
+.meas
+    ld a, $9C
+    ldh [hMap], a
+    ldh a, [hPage]
+    dec a
+    ld l, a
+    add a
+    add l
+    add a
+    add a                   ; 12 bytes a screen
+    ld l, a
+    ld h, 0
+    ld de, Pages
+    add hl, de
+    xor a
+    ldh [hRow], a
+    call DrawBlock
+    call DrawBlock
+    ld a, $98
+    ldh [hMap], a
+    ld a, $99
+    ldh [rLCDC], a
+    ret
+
+; A heading and the eight patterns' rows, from the entry at hl: the text,
+; the kind of row, where the first pattern's counts are, and how far apart
+; the patterns' are.
+DrawBlock:
+    ld a, [hli]
+    ld e, a
+    ld a, [hli]
+    ld d, a
+    push hl
+    ld h, d
+    ld l, e
+    ldh a, [hRow]
+    call PutText
+    pop hl
+    ld a, [hli]
+    ldh [hT1], a
+    ld a, [hli]
+    ldh [hAddr], a
+    ld a, [hli]
+    ldh [hAddr + 1], a
+    ld a, [hli]
+    ldh [hT2], a
+    push hl
+    xor a
+.pat
+    ldh [hPat], a
+    ld de, wLine
+    add 'A'
+    ld [de], a
+    inc de
+    ldh a, [hPat]
+    cp 3
+    ld a, '*'
+    jr c, .m
+    ld a, ' '
+.m  ld [de], a
+    inc de
+    ldh a, [hAddr]
+    ld l, a
+    ldh a, [hAddr + 1]
+    ld h, a
+    ldh a, [hT1]
+    or a
+    jr z, .k0
+    dec a
+    jr z, .k1
+    ld b, 6                 ; the selects: six counts in full
+.hx ld a, ' '
+    ld [de], a
+    inc de
+    ld a, [hli]
+    call Hex2
+    dec b
+    jr nz, .hx
+    jr .put
+.k1 ld b, 8                 ; the data: at any time, and late
+    call Digs
+    ld a, ' '
+    ld [de], a
+    inc de
+    ld b, 8
+    call Digs
+    ld a, ' '
+    ld [de], a
+    jr .put
+.k0 ld b, 16                ; the address
+    call Digs
+    ld a, ' '
+    ld [de], a
+    inc de
+    ld [de], a
+.put
+    ldh a, [hRow]
+    inc a
+    ldh [hRow], a
+    call PutLine
+    ldh a, [hT2]
+    ld e, a
+    ldh a, [hAddr]
+    add e
+    ldh [hAddr], a
+    jr nc, .nc
+    ldh a, [hAddr + 1]
+    inc a
+    ldh [hAddr + 1], a
+.nc ldh a, [hPat]
+    inc a
+    cp NPAT
+    jr nz, .pat
+    ldh a, [hRow]
+    inc a
+    ldh [hRow], a
+    pop hl
+    ret
+
+; b counts at hl as one digit each: 0 none, 1 for 1 to 8 of the 128
+; writes, up to F for 113 or more
+Digs:
+    ld a, [hli]
+    or a
+    jr z, .z
+    add 7
+    srl a
+    srl a
+    srl a
+    cp 16
+    jr c, .z
+    ld a, 15
+.z  call Hex1
+    dec b
+    jr nz, Digs
+    ret
+
+Pages:
+    dw TxtAddr2
+    db 0
+    dw wM
+    db PAT2
+    dw TxtLate2
+    db 0
+    dw wM + 16
+    db PAT2
+    dw TxtData2
+    db 1
+    dw wM + 32
+    db PAT2
+    dw TxtSel2
+    db 2
+    dw wM + 48
+    db PAT2
+    dw TxtAddr1
+    db 0
+    dw wM1
+    db PAT1
+    dw TxtSel1
+    db 2
+    dw wM1 + 16
+    db PAT1
+
+TxtDone:  db "DONE  A: NEXT    1/4"
+TxtNoFw:  db "NO MEAS FIRMWARE 1/4"
+TxtBad:   db "MEAS CHECK FAILED1/4"
+TxtAddr2: db "2X A15..A0 ANY   2/4"
+TxtLate2: db "2X A15..A0 LATE     "
+TxtData2: db "2X DATA ANY LATE 3/4"
+TxtSel2:  db "2X U4 UL WE W9 X9 XL"
+TxtAddr1: db "1X A15..A0 ANY   4/4"
+TxtSel1:  db "1X U4 UL WE W9 X9 XL"
+ENDC
 ENDC
 ENDC
 
@@ -1420,7 +2001,9 @@ Hex1:
     inc de
     ret
 
-IF DEF(CAUSE)
+IF DEF(MEAS)
+TxtTitle: db "MEAS TEST 1.0       "
+ELIF DEF(CAUSE)
 TxtTitle: db "CAUSE TEST 1.3      "
 ELIF DEF(ROMCHECK)
 TxtTitle: db "ROM CHECK 1.1       "
@@ -1434,7 +2017,10 @@ ENDC
 TxtHead:  db "       1X 2X        "
 TxtRec:   db "K C ADDR EXPD READ  "
 TxtPass:  db "PASS 0000  C0  T0   "
-IF DEF(CAUSE)
+IF DEF(MEAS)
+Labels:   db "FIX 2 ", "FIX 1 ", "FIX 0 ", "      ", "      ", "      "
+Kinds:    db "210   X"
+ELIF DEF(CAUSE)
 Labels:   db "W61 00", "W61 F0", "W61 0E", "HL6100", "HL6000", "W4000 "
 Kinds:    db "0FEHL4X"
 ELIF DEF(ROMCHECK)

@@ -5,12 +5,15 @@
 #                   regtest.gb, the register test
 #                   romcheck.gb, the ROM check
 #                   causetest.gb, the cause test
+#                   meastest.gb, the measurement (needs its firmware)
+#   make fake       meastest-fake.gb: made-up numbers, to check the screens
 #   make fault      mbc1test-fault.gb and regtest-fault.gb, built to fail
 #   make clean
 
 FONT := ../../../stage1/font/font8.txt
 
-all: mbc1test.gb mbc5control.gb regtest.gb romcheck.gb causetest.gb
+all: mbc1test.gb mbc5control.gb regtest.gb romcheck.gb causetest.gb meastest.gb
+fake: meastest-fake.gb
 fault: mbc1test-fault.gb regtest-fault.gb romcheck-fault.gb causetest-fault.gb
 
 font.inc: $(FONT) ../page-switch/mkfont.py
@@ -56,6 +59,16 @@ causetest-fault.gb: mbc1test.asm font.inc
 	rgblink -p 0xFF -o $@ causetest-fault.o
 	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t CAUSETEST $@
 
+meastest.gb: mbc1test.asm font.inc
+	rgbasm -D ROMCHECK -D CAUSE -D MEAS -o meastest.o mbc1test.asm
+	rgblink -p 0xFF -o $@ -n meastest.sym meastest.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t MEASTEST $@
+
+meastest-fake.gb: mbc1test.asm font.inc
+	rgbasm -D ROMCHECK -D CAUSE -D MEAS -D MEASFAKE -o meastest-fake.o mbc1test.asm
+	rgblink -p 0xFF -o $@ meastest-fake.o
+	rgbfix -v -c -m 0x03 -r 2 -p 0xFF -t MEASTEST $@
+
 mbc1test-fault.gb: mbc1test.asm font.inc
 	rgbasm -D FAULT -o mbc1test-fault.o mbc1test.asm
 	rgblink -p 0xFF -o $@ mbc1test-fault.o
@@ -64,4 +77,4 @@ mbc1test-fault.gb: mbc1test.asm font.inc
 clean:
 	rm -f *.o *.gb *.sym font.inc
 
-.PHONY: all fault clean
+.PHONY: all fault fake clean

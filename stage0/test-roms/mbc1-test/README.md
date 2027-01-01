@@ -614,3 +614,74 @@ cause that depends on the whole pattern of lines changing at once is an
 electrical one on the console side of the cart (lines disturbing each
 other as they switch), seen by the cart as a short wrong address or
 select. Not shown yet.
+
+## The measurement (meastest.gb)
+
+More rows of the cause test would add cases without showing what the cart
+sees. This ROM needs a firmware that looks: FW7 with the two earlier
+changes and `stage0/fw7/rom_meas.v` (`ROM_MEAS=1 WE_SEL=3` to
+`stage0/tools/build-stage0.sh`), which watches one signal at a time while
+the console's `/WR` is low in a write to `$0000-$7FFF` and counts the
+writes in which it was true. The signals are the 16 address lines and the
+8 data lines at either level, and the logic of the memory pins: U4
+selected, the write enable low, U9 not selected. A flip-flop's
+asynchronous set catches the signal, so a pulse of a nanosecond or two
+counts; the other modes count only the first two to three cycles of the
+81.8 MHz clock after `/WR` fell, only the time after those, or only a
+signal seen at two clock edges in a row (12 to 24 ns or longer).
+
+The ROM runs eight patterns, 128 writes for each signal: the loops of
+cause test 1.3 at the same places in the ROM, and the two of 1.2 that 1.3
+left out (at new places, so these two are not known to behave as they did):
+
+| | Pattern | On the CPU CGB |
+|---|---|---|
+| `A` | `$00` to `$6100`, `ld [nn], a` | damage |
+| `B` | `$00` to `$4100`, `ld [nn], a` (new place) | damage in 1.2 |
+| `C` | `$00` to `$6000`, `ld [hl], a` | damage |
+| `D` | `$00` to `$6100`, `ld [hl], a` | none |
+| `E` | `$00` to `$6000`, `ld [nn], a` (new place) | none in 1.2 |
+| `F` | `$00` to `$4000`, `ld [nn], a` | none |
+| `G` | `$F0` to `$6100` | none |
+| `H` | `$0E` to `$6100` | none |
+
+Then one pass of three rows like the cause test's, each running `A`, `B`
+and `C` 8192 times and then the ROM check, with a change to the selects
+that the firmware can switch on for a game (`psram_ctrl.v`, `ROM_MEAS`):
+
+| Row | |
+|---|---|
+| `FIX 2` | U4 is selected only once the address has been a save RAM access for two to three clock cycles, and U9 stays selected until A15 has been high that long |
+| `FIX 1` | the first of the two only |
+| `FIX 0` | neither: the firmware as it was |
+
+After the pass the ROM stops, and a button shows the next of four screens:
+
+1. the three rows and the wrong bytes listed;
+2. double speed, a row a pattern (`*` marks the damaging ones): for each
+   address line A15 to A0, how often it was seen at the level it does not
+   have in the address written, at any time and then after the first two
+   to three cycles. One digit a line: `0` never, `1` in 1 to 8 of the 128
+   writes, up to `F` for 113 or more;
+3. double speed: the same for D7 to D0 against the byte written, then six
+   counts in full (`80` is every write): `U4` U4 selected, `UL` the same
+   for 12 to 24 ns or longer, `WE` the write enable low, `W9` the write
+   enable low with U9 selected, `X9` U9 not selected, `XL` the same for 12
+   to 24 ns or longer;
+4. single speed: the address lines and the six counts.
+
+`make fake` builds the ROM with made-up counts to check the screens in an
+emulator. Without the firmware the ROM says so and the three rows are the
+same test three times.
+
+In simulation of the built firmware (`stage0/sim/gb_meas.vh`) every signal
+and mode counts as described: a 3 ns wrong level on a line counts in the
+modes for any time and for the first cycles, and not in the late and the
+long ones; 40 ns counts in the long one. A wrong address of `$A100` for
+5 ns in a write to `$6100` selects U4 and drops U9's select in every
+write, and does not open the write enable. With `FIX 1` it no longer
+selects U4; with `FIX 2` U9 also stays selected, for 5 and 20 ns, and is
+dropped at 45 ns. Save RAM writes are right with either on, 104 of 104 in
+single and double speed and with the CPU CGB's address change. In SameBoy
+the ROM shows its four screens with the made-up counts, and without the
+firmware says so. Not run on a cart.
