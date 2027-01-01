@@ -796,3 +796,23 @@ What this shows:
 The next step is a firmware that does not pass this on to U9: its select
 and address held steady while `/WR` is low in a game. If the three rows
 then read `00`, the reading above holds.
+
+### The write deselect (2027-01-01)
+
+A test build on that reading: `WR_DESEL=1` with the measurement
+(`psram_ctrl.v`, label `To FW7 MEAS4`). In a game U9 is not selected while
+`/WR` is low. A write never needs U9, so what A15, A12 and A13 do during
+one no longer reaches it: its select rises once when `/WR` falls and comes
+back when `/WR` ends. The menu's accesses are as before, and the page logic
+reads the select without the new term. With this build the `X9` count is
+`80` in every pattern, by design.
+
+A latch of the address at `/WR` would not do: on the CPU CGB the address
+arrives up to two cycles after `/WR` falls.
+
+In simulation of the built firmware, 64 writes of `$00` to `$6100` that
+show `$F100` for 3 ns, with a ROM read after each: U9's select rises 64
+times and falls 0 times while `/WR` is low, where the build before it
+rises 64 and falls 64, and the 64 reads are right in both. The signals
+and modes count as before, and save RAM writes are right, 104 of 104 in
+each of the three cases. Timing is met. Not yet run on a cart.

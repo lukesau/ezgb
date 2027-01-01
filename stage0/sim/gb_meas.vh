@@ -85,6 +85,10 @@ task meas(input [5:0] s, input [1:0] m, input [15:0] a, input [7:0] d, input [15
         $display("signal %0d mode %0d, %h to %h, address ^%h for %0d ns: count %0d of %0d (mark %h)", s, m, d, a, gx, g, mn, mt, mk);
     end
 endtask
+// U9's select while /WR is low: how often it rises and falls
+integer nrise = 0, nfall = 0;
+always @(posedge P52) if (!gb_wr_n) nrise = nrise + 1;
+always @(negedge P52) if (!gb_wr_n) nfall = nfall + 1;
 initial begin
     #(`GB_START_NS);
     rst_seen = 0;
@@ -154,5 +158,9 @@ initial begin
     meas(53, 0, 16'h6100, 8'h00, 16'h8000, 5);
     GX = 16'h5000; saves(477, 171, 183, 0); saves(477, 171, 183, 25);
     GX = 16'h5000; saves(954, 343, 366, 0);
+    // ROM reads between writes of $00 to $6100 that show $F100 for 3 ns
+    T = 477; SU = 171; WL = 183; nbad = 0; ntot = 0; nrise = 0; nfall = 0; GX = 16'h9000; G = 3;
+    for (i = 0; i < 64; i = i + 1) begin #(i + 3); wr(16'h6100, 8'h00); chk(16'h4080 + i * 37, 8'h03, "rom"); end
+    $display("ROM reads between 64 such writes: %0d wrong of %0d; U9 select rose %0d and fell %0d times while /WR was low", nbad, ntot, nrise, nfall);
     $finish;
 end

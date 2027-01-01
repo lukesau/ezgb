@@ -212,13 +212,18 @@ module psram_ctrl (
     wire pg_bit4 = kernel_4000_sel & bank_4000[5] | game_bank_sel & mbc_bank[6] | rom_hi_sel & rom_bank[4] | mbc1m_lo & mbc1m_a14;
     wire pg_bit5 = kernel_4000_sel & bank_4000[6] | game_bank_sel & mbc_bank[5] | rom_hi_sel & rom_bank[5] | mbc1m_lo & mbc1m_a14b;
     wire [8:0] pg_bit = {bank_bit[8:6], pg_bit5, pg_bit4, bank_bit[3:0]};
-    wire [7:0] gb_page = mem_ce9_n ? pg_bit[7:0] : pg_bit[8:1];
+`ifdef WR_DESEL
+    wire ce9_pg = hi_n_win1 & !ld | chk_sel & !ld | !ld & flash_op;   // the select without the write gate below
+`else
+    wire ce9_pg = mem_ce9_n;
+`endif
+    wire [7:0] gb_page = ce9_pg ? pg_bit[7:0] : pg_bit[8:1];
     wire [7:0] sd_page = adr_q | load_addr[13:6];
     // neither chip's usual access: only u4_win loads the page that way, and
     // the page is $08
-    wire gb_page8 = n_save & !kernel_b3_lo & mem_ce9_n;
+    wire gb_page8 = n_save & !kernel_b3_lo & ce9_pg;
     wire [7:0] page_d_next = ld ? sd_page : gb_page8 ? 8'h08 : gb_page;
-    wire page_ce = kernel_b3_lo | !n_save | ld | !mem_ce9_n | u4_win;
+    wire page_ce = kernel_b3_lo | !n_save | ld | !ce9_pg | u4_win;
 
     reg [7:0] page_d, page_q, page_n, page_s;
     initial page_s = 8'hff;
@@ -259,7 +264,18 @@ module psram_ctrl (
     wire u4_extra = u4_win & mbc_bank[7];
     assign n_rom_gb = n_rom & !ld;
     wire n_save_u4 = n_save & !u4_extra;
+`ifdef WR_DESEL
+    // A test for issue 22 (stage0/test-roms/mbc1-test/README.md, "On the
+    // CPU CGB"): in a game U9 is not selected while /WR is low. A write
+    // never needs U9, and on the CPU CGB a write of $00 to the ROM area
+    // shows A15 high for a few nanoseconds, with A12 or A13, which took
+    // U9's select away and moved its address in the middle of an access.
+    // Only the pin: the page logic above reads the select without this.
+    // The menu's accesses are as before.
+    assign mem_ce9_n = ce9_pg | !wr_n & !kernel_mode & !ld;
+`else
     assign mem_ce9_n = hi_n_win1 & !ld | chk_sel & !ld | !ld & flash_op;
+`endif
     assign mem_ce4_n = n_save_u4 | ld | flash_op | !n_rom;
     wire we_gb = a15 & !wr_n & !flash_op & !n_save_u4;
 `ifdef WE_PULSE

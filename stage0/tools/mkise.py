@@ -54,6 +54,7 @@ ap.add_argument("--we-hold", type=int, help="FW7, a test: stretch the Game Boy's
 ap.add_argument("--we-setup", type=int, help="FW7, a test: start the Game Boy's save RAM write this many clk_fx cycles after the address (psram_ctrl.v WE_SETUP)")
 ap.add_argument("--we-delay", type=int, help="FW7: start the Game Boy's save RAM write this many clk_fx cycles after /WR fell (psram_ctrl.v WE_DELAY); negative: only in a game")
 ap.add_argument("--we-sel", type=int, help="FW7, with --we-delay: the write also waits until the address has been a save RAM access for this many clk_fx cycles (psram_ctrl.v WE_SEL)")
+ap.add_argument("--wr-desel", action="store_true", help="FW7, a test: in a game U9 is not selected while /WR is low (psram_ctrl.v WR_DESEL)")
 ap.add_argument("--rom-meas", action="store_true", help="FW7, a measurement: what the cart sees in the Game Boy's writes to $0000-$7FFF (stage0/fw7/rom_meas.v)")
 ap.add_argument("--wr-meas", action="store_true", help="FW7, a measurement: time the Game Boy's save RAM writes (stage0/fw7/wr_meas.v)")
 ap.add_argument("--d-drive", type=int, help="a test: drive the Game Boy's data bus (P3 P9 P10 P12 P13 P15 P16 P19) at this many mA, not the stock 4")
@@ -349,6 +350,9 @@ if args.we_hold:
 if args.we_setup:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_SETUP {args.we_setup}\n" + f.read_text())
+if args.wr_desel:
+    f = args.out / "psram_ctrl.v"
+    f.write_text("`define WR_DESEL\n" + f.read_text())
 if args.we_sel:
     f = args.out / "psram_ctrl.v"
     f.write_text(f"`define WE_SEL {args.we_sel}\n" + f.read_text())
