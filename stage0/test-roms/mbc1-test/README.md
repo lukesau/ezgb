@@ -877,3 +877,12 @@ in A to E and is now `00` in every pattern at both speeds, as are `U4`,
 middle of an access was the cause, and A12 and A13 reaching U9's address
 pins do no harm. He also played the first two levels of Wario Land DX 1.0
 on this build, which could not be done before.
+
+### The candidate (2027-01-02)
+
+The same filter without the measurement: `WE_SEL=3 A15_HOLD=2`, label
+`To FW7 A15`. Timing is met. In simulation of the built firmware the 64
+writes that show `$F100` for 3 ns leave U9's select alone while `/WR` is
+low and the 64 reads between them are right; save RAM writes are right,
+104 of 104 in single and double speed and with the CPU CGB's address
+change. Not yet run on a cart.
