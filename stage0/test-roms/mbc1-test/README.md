@@ -865,3 +865,15 @@ On a Game Boy Advance (2027-01-01): the three rows read `00` at both
 speeds and the menu ran without a crash. That console has no pulse to
 filter, so this says the build does no harm; whether it stops the damage
 is for the CPU CGB to show.
+
+On the CPU CGB (2027-01-02, reported by davidmorom): the damage is gone.
+Every row reads `00` at both speeds, with no wrong bytes listed. The pulse
+is still there: the address lines read as before (`F00F` in A and D,
+`F0FF` in B, `F00D` in E at double speed, none late; `F00F`, `F0FF`,
+`F00C`, `F00F`, `F007` at single speed), and F, G and H show none. What
+changed is the count of writes in which U9 was not selected: `X9` was `80`
+in A to E and is now `00` in every pattern at both speeds, as are `U4`,
+`UL`, `WE`, `W9` and `XL`. So the pulse on A15 dropping U9's select in the
+middle of an access was the cause, and A12 and A13 reaching U9's address
+pins do no harm. He also played the first two levels of Wario Land DX 1.0
+on this build, which could not be done before.
