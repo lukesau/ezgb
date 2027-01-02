@@ -15,8 +15,8 @@ The screen ends with `ALL BYTES OK`, or the first ten wrong bytes as
 `bank:address expected GOT read` and the count of wrong bytes.
 
 `loadtest-fault.gb` is A with the last two bytes of banks 1, 5, 9 and 13
-wrong, the shape of the issue 18 fault, to see what a failure looks like.
-In an emulator it shows 8 bytes wrong.
+wrong, the shape of the issue 18 fault, to see what a failure looks like:
+8 bytes wrong.
 
 ## Build
 
