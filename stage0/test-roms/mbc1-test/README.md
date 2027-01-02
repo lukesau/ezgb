@@ -885,4 +885,8 @@ The same filter without the measurement: `WE_SEL=3 A15_HOLD=2`, label
 writes that show `$F100` for 3 ns leave U9's select alone while `/WR` is
 low and the 64 reads between them are right; save RAM writes are right,
 104 of 104 in single and double speed and with the CPU CGB's address
-change. Not yet run on a cart.
+change. 
+
+On a cart (2027-01-02): the menu, both load tests, the page test and
+games ran without a fault on a console that has no pulse. The CPU CGB is
+still to run it.
