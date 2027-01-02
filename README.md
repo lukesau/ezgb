@@ -268,13 +268,9 @@ proofs read a dump the checkout supplies
   an homage to his look: his icons and 12px font choice (Tamzen 6x12), black
   with lime and blue. The list navigation and the daily save backup are his
   code.
-- **[davidmorom](https://github.com/davidmorom)**: reported that games
-  froze on the first Game Boy Color CPU (`CPU CGB`) and then ran dozens of
-  test ROMs and test firmware builds on his console, with photos of every
-  result, in [issue 22](https://github.com/lukesau/ezgb/issues/22). I don't
-  have that console, so the
-  [bus timing write-up](stage0/docs/cpu-cgb-bus-timing.md) and both
-  firmware fixes for it exist because of his patience.
+- **[davidmorom](https://github.com/davidmorom)**: A key tester that enabled
+  support for the early model "CPU CGB" which had timing and data corruption
+  issues on the stock firmware.
 - **[prjcombine](https://codeberg.org/prjunnamed/prjcombine)**: coolest
   project ever. I thought reverse engineering the FPGA bitstream would be a
   research project of its own, but they already did that research.
